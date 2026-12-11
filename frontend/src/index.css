@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f3fcf0;
+  --foreground: #1f271b;
+  --card: #ffffff;
+  --card-foreground: #1f271b;
+  --popover: #ffffff;
+  --popover-foreground: #1f271b;
+  --primary: #1f1463;
+  --primary-foreground: #f3fcf0;
+  --secondary: #ffd23f;
+  --secondary-foreground: #1f271b;
+  --muted: #e5f2e0;
+  --muted-foreground: #465240;
+  --accent: #ffd23f;
+  --accent-foreground: #1f271b;
+  --destructive: #ee4266;
+  --destructive-foreground: #ffffff;
+  --border: #1f271b24;
+  --input: #1f271b33;
+  --ring: #1f1463;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-heading: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-subheading: "Lora", ui-serif, Georgia, serif;
+  --font-sans: "Hind Madurai", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1f271b;
+  --color-indigo: #1f1463;
+  --color-mint: #f3fcf0;
+  --color-gold: #ffd23f;
+  --color-crimson: #ee4266;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+
+  input,
+  textarea,
+  select {
+    font: inherit;
+    font-size: max(1rem, 1em);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.font-subheading {
+  font-family: var(--font-subheading);
+  font-style: italic;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(31 39 27 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
