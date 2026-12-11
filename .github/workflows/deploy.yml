@@ -14,16 +14,18 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           password: ${{ secrets.EC2_PASSWORD }}
-          envs: EC2_HOST,JWT_SECRET,AWS_S3_BUCKET,AWS_REGION,AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,POSTGRES_PASSWORD
+          envs: GH_PAT,EC2_HOST,JWT_SECRET,AWS_S3_BUCKET,AWS_REGION,AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,POSTGRES_PASSWORD
           script: |
             set -e
             APP_DIR=~/app
+            REPO_URL="https://x-access-token:${GH_PAT}@github.com/shatadal-das/manit-alumni-connect.git"
 
             if [ ! -d "$APP_DIR" ]; then
-              git clone https://github.com/shatadal-das/manit-alumni-connect.git "$APP_DIR"
+              git clone "$REPO_URL" "$APP_DIR"
             fi
 
             cd "$APP_DIR"
+            git remote set-url origin "$REPO_URL"
             git fetch origin main
             git reset --hard origin/main
 
@@ -40,6 +42,7 @@ jobs:
 
             docker image prune -f
         env:
+          GH_PAT: ${{ secrets.GH_PAT }}
           EC2_HOST: ${{ secrets.EC2_HOST }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
