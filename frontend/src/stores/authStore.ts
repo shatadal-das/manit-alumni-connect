@@ -4,11 +4,21 @@ import type { AuthResponse, FullProfile, User } from "@/types/api";
 
 const TOKEN_KEY = "manit_connect_token";
 
+interface WorkExperiencePayload {
+  company: string;
+  role: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
 interface RegisterInput {
   name: string;
   email: string;
   password: string;
   passoutYear: number;
+  bio?: string | null;
+  workExperience?: WorkExperiencePayload[];
 }
 
 interface AuthState {

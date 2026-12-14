@@ -143,50 +143,62 @@ func (s *PlaygroundService) getMessageByID(ctx context.Context, id uuid.UUID) (P
 const playgroundSelectSQL = `
 	SELECT
 		m.id, m.content, m.reply_to_id, m.created_at,
-		u.id, u.name, u.avatar_url, u.is_anonymous, u.passout_year, u.degree,
+		u.id, u.name, u.avatar_url, u.is_anonymous, u.passout_year, u.degree, cw.company,
 		rm.id, rm.content,
-		ru.id, ru.name, ru.avatar_url, ru.is_anonymous, ru.passout_year, ru.degree
+		ru.id, ru.name, ru.avatar_url, ru.is_anonymous, ru.passout_year, ru.degree, rcw.company
 	FROM playground_messages m
 	JOIN users u ON u.id = m.sender_id
+	LEFT JOIN LATERAL (
+		SELECT company FROM work_experience
+		WHERE user_id = u.id AND is_current = TRUE
+		ORDER BY start_date DESC LIMIT 1
+	) cw ON TRUE
 	LEFT JOIN playground_messages rm ON rm.id = m.reply_to_id
 	LEFT JOIN users ru ON ru.id = rm.sender_id
+	LEFT JOIN LATERAL (
+		SELECT company FROM work_experience
+		WHERE user_id = ru.id AND is_current = TRUE
+		ORDER BY start_date DESC LIMIT 1
+	) rcw ON TRUE
 `
 
 func scanPlaygroundMessage(row pgx.Row) (PlaygroundMessageView, error) {
 	var (
-		msg        PlaygroundMessageView
-		sender     models.User
-		replyID    *uuid.UUID
-		replyText  *string
-		rSenderID  *uuid.UUID
-		rName      *string
-		rAvatar    *string
-		rAnon      *bool
-		rYear      *int
-		rDegree    *string
+		msg           PlaygroundMessageView
+		sender        models.User
+		senderCompany *string
+		replyID       *uuid.UUID
+		replyText     *string
+		rSenderID     *uuid.UUID
+		rName         *string
+		rAvatar       *string
+		rAnon         *bool
+		rYear         *int
+		rDegree       *string
+		rCompany      *string
 	)
 
 	err := row.Scan(
 		&msg.ID, &msg.Content, &msg.ReplyToID, &msg.CreatedAt,
-		&sender.ID, &sender.Name, &sender.AvatarURL, &sender.IsAnonymous, &sender.PassoutYear, &sender.Degree,
+		&sender.ID, &sender.Name, &sender.AvatarURL, &sender.IsAnonymous, &sender.PassoutYear, &sender.Degree, &senderCompany,
 		&replyID, &replyText,
-		&rSenderID, &rName, &rAvatar, &rAnon, &rYear, &rDegree,
+		&rSenderID, &rName, &rAvatar, &rAnon, &rYear, &rDegree, &rCompany,
 	)
 	if err != nil {
 		return PlaygroundMessageView{}, err
 	}
 
-	msg.Sender = serializers.SerializePublicAuthor(sender)
+	msg.Sender = serializers.SerializePublicAuthorWithCompany(sender, senderCompany)
 
 	if replyID != nil && replyText != nil && rSenderID != nil && rName != nil && rAnon != nil && rYear != nil && rDegree != nil {
-		replyAuthor := serializers.SerializePublicAuthor(models.User{
+		replyAuthor := serializers.SerializePublicAuthorWithCompany(models.User{
 			ID:          *rSenderID,
 			Name:        *rName,
 			AvatarURL:   rAvatar,
 			IsAnonymous: *rAnon,
 			PassoutYear: *rYear,
 			Degree:      *rDegree,
-		})
+		}, rCompany)
 		msg.ReplyTo = &ReplySnippet{
 			ID:      *replyID,
 			Content: truncateSnippet(*replyText, 160),

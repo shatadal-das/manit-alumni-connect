@@ -16,8 +16,8 @@ type PublicProfile struct {
 	AvatarURL      *string                 `json:"avatarUrl"`
 	Bio            *string                 `json:"bio"`
 	IsAnonymous    bool                    `json:"isAnonymous"`
-	PassoutYear    int                     `json:"passoutYear"`
-	Degree         string                  `json:"degree"`
+	PassoutYear    *int                    `json:"passoutYear,omitempty"`
+	Degree         *string                 `json:"degree,omitempty"`
 	CreatedAt      time.Time               `json:"createdAt"`
 	Education      []models.Education      `json:"education"`
 	WorkExperience []models.WorkExperience `json:"workExperience"`
@@ -25,12 +25,13 @@ type PublicProfile struct {
 }
 
 type PublicAuthor struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	AvatarURL   *string   `json:"avatarUrl"`
-	IsAnonymous bool      `json:"isAnonymous"`
-	PassoutYear int       `json:"passoutYear"`
-	Degree      string    `json:"degree"`
+	ID             uuid.UUID `json:"id"`
+	Name           string    `json:"name"`
+	AvatarURL      *string   `json:"avatarUrl"`
+	IsAnonymous    bool      `json:"isAnonymous"`
+	PassoutYear    *int      `json:"passoutYear,omitempty"`
+	Degree         *string   `json:"degree,omitempty"`
+	CurrentCompany *string   `json:"currentCompany,omitempty"`
 }
 
 type FullProfile struct {
@@ -54,8 +55,8 @@ func SerializePublicProfile(
 			AvatarURL:      nil,
 			Bio:            u.Bio,
 			IsAnonymous:    true,
-			PassoutYear:    u.PassoutYear,
-			Degree:         u.Degree,
+			PassoutYear:    nil,
+			Degree:         nil,
 			CreatedAt:      u.CreatedAt,
 			Education:      []models.Education{},
 			WorkExperience: []models.WorkExperience{},
@@ -71,6 +72,8 @@ func SerializePublicProfile(
 	}
 
 	email := u.Email
+	year := u.PassoutYear
+	degree := u.Degree
 	return PublicProfile{
 		ID:             u.ID,
 		Name:           u.Name,
@@ -78,8 +81,8 @@ func SerializePublicProfile(
 		AvatarURL:      u.AvatarURL,
 		Bio:            u.Bio,
 		IsAnonymous:    false,
-		PassoutYear:    u.PassoutYear,
-		Degree:         u.Degree,
+		PassoutYear:    &year,
+		Degree:         &degree,
 		CreatedAt:      u.CreatedAt,
 		Education:      edu,
 		WorkExperience: work,
@@ -88,23 +91,31 @@ func SerializePublicProfile(
 }
 
 func SerializePublicAuthor(u models.User) PublicAuthor {
+	return SerializePublicAuthorWithCompany(u, nil)
+}
+
+func SerializePublicAuthorWithCompany(u models.User, currentCompany *string) PublicAuthor {
 	if u.IsAnonymous {
 		return PublicAuthor{
-			ID:          u.ID,
-			Name:        AnonymousDisplayName,
-			AvatarURL:   nil,
-			IsAnonymous: true,
-			PassoutYear: u.PassoutYear,
-			Degree:      u.Degree,
+			ID:             u.ID,
+			Name:           AnonymousDisplayName,
+			AvatarURL:      nil,
+			IsAnonymous:    true,
+			PassoutYear:    nil,
+			Degree:         nil,
+			CurrentCompany: nil,
 		}
 	}
 
+	year := u.PassoutYear
+	degree := u.Degree
 	return PublicAuthor{
-		ID:          u.ID,
-		Name:        u.Name,
-		AvatarURL:   u.AvatarURL,
-		IsAnonymous: false,
-		PassoutYear: u.PassoutYear,
-		Degree:      u.Degree,
+		ID:             u.ID,
+		Name:           u.Name,
+		AvatarURL:      u.AvatarURL,
+		IsAnonymous:    false,
+		PassoutYear:    &year,
+		Degree:         &degree,
+		CurrentCompany: currentCompany,
 	}
 }

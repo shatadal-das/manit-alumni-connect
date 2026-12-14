@@ -81,9 +81,11 @@ export function AppShell() {
                 Manit Connect
               </span>
             </NavLink>
-            <Badge variant="gold" className="hidden sm:inline-flex">
-              {user.degree} &apos;{String(user.passoutYear).slice(-2)}
-            </Badge>
+            {!user.isAnonymous && (
+              <Badge variant="gold" className="hidden sm:inline-flex">
+                {user.degree} &apos;{String(user.passoutYear).slice(-2)}
+              </Badge>
+            )}
           </div>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">

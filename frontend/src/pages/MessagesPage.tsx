@@ -260,11 +260,13 @@ export function MessagesPage() {
                                 </span>
                               )}
                             </div>
-                            <ManitBadge
-                              degree={peer.degree}
-                              passoutYear={peer.passoutYear}
-                              className="px-2 py-0.5 text-[10px]"
-                            />
+                            {!peer.isAnonymous && peer.passoutYear && (
+                              <ManitBadge
+                                degree={peer.degree}
+                                passoutYear={peer.passoutYear}
+                                className="px-2 py-0.5 text-[10px]"
+                              />
+                            )}
                           </div>
                         </button>
                       </li>
@@ -293,11 +295,13 @@ export function MessagesPage() {
                             />
                             <div className="min-w-0 flex-1 space-y-1">
                               <p className="truncate text-sm font-bold text-foreground">{req.sender.name}</p>
-                              <ManitBadge
-                                degree={req.sender.degree}
-                                passoutYear={req.sender.passoutYear}
-                                className="px-2 py-0.5 text-[10px]"
-                              />
+                              {!req.sender.isAnonymous && req.sender.passoutYear && (
+                                <ManitBadge
+                                  degree={req.sender.degree}
+                                  passoutYear={req.sender.passoutYear}
+                                  className="px-2 py-0.5 text-[10px]"
+                                />
+                              )}
                             </div>
                           </div>
 
@@ -343,9 +347,11 @@ export function MessagesPage() {
                         >
                           <div className="min-w-0">
                             <p className="truncate text-xs font-bold text-foreground">{req.receiver.name}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {req.receiver.degree} &bull; {req.receiver.passoutYear}
-                            </p>
+                            {!req.receiver.isAnonymous && req.receiver.passoutYear && (
+                              <p className="text-[11px] text-muted-foreground">
+                                {req.receiver.degree} &bull; {req.receiver.passoutYear}
+                              </p>
+                            )}
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
                             <Clock className="h-3 w-3" aria-hidden="true" />
@@ -382,11 +388,13 @@ export function MessagesPage() {
                   />
                   <div className="space-y-0.5">
                     <h2 className="font-heading text-sm font-bold text-foreground sm:text-base">{activePeer.name}</h2>
-                    <ManitBadge
-                      degree={activePeer.degree}
-                      passoutYear={activePeer.passoutYear}
-                      className="px-2 py-0.5 text-[10px]"
-                    />
+                    {!activePeer.isAnonymous && activePeer.passoutYear && (
+                      <ManitBadge
+                        degree={activePeer.degree}
+                        passoutYear={activePeer.passoutYear}
+                        className="px-2 py-0.5 text-[10px]"
+                      />
+                    )}
                   </div>
                 </div>
 

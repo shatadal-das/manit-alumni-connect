@@ -57,8 +57,8 @@ export interface PublicProfile {
   avatarUrl: string | null;
   bio: string | null;
   isAnonymous: boolean;
-  passoutYear: number;
-  degree: string;
+  passoutYear?: number;
+  degree?: string;
   createdAt: string;
   education: Education[];
   workExperience: WorkExperience[];
@@ -78,8 +78,9 @@ export interface PublicAuthor {
   name: string;
   avatarUrl: string | null;
   isAnonymous: boolean;
-  passoutYear: number;
-  degree: string;
+  passoutYear?: number;
+  degree?: string;
+  currentCompany?: string | null;
 }
 
 export interface DMRequestView {

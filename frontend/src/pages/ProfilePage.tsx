@@ -1,18 +1,8 @@
 import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  Briefcase,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Link2,
-  Plus,
-  Save,
-  Trash2,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, GraduationCap, Link2, Save } from "lucide-react";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
 import { ManitBadge } from "@/components/profile/ManitBadge";
+import { WorkExperienceFields, type WorkDraft } from "@/components/profile/WorkExperienceFields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,22 +13,6 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { profileEditorSchema } from "@/lib/schemas";
 import { useAuthStore } from "@/stores/authStore";
 import type { FullProfile } from "@/types/api";
-
-interface EduDraft {
-  institution: string;
-  degree: string;
-  field: string;
-  startYear: string;
-  endYear: string;
-}
-
-interface WorkDraft {
-  company: string;
-  role: string;
-  startDate: string;
-  endDate: string;
-  isCurrent: boolean;
-}
 
 function toInputDate(value: string | null | undefined): string {
   if (!value) return "";
@@ -58,7 +32,6 @@ export function ProfilePage() {
   const [passoutYear, setPassoutYear] = useState("");
   const [bio, setBio] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [education, setEducation] = useState<EduDraft[]>([]);
   const [workExperience, setWorkExperience] = useState<WorkDraft[]>([]);
   const [leetcode, setLeetcode] = useState("");
   const [linkedin, setLinkedin] = useState("");
@@ -80,15 +53,6 @@ export function ProfilePage() {
     setPassoutYear(String(profile.user.passoutYear));
     setBio(profile.user.bio ?? "");
     setIsAnonymous(profile.user.isAnonymous);
-    setEducation(
-      profile.education.map((e) => ({
-        institution: e.institution,
-        degree: e.degree,
-        field: e.field ?? "",
-        startYear: String(e.startYear),
-        endYear: e.endYear ? String(e.endYear) : "",
-      }))
-    );
     setWorkExperience(
       profile.workExperience.map((w) => ({
         company: w.company,
@@ -116,7 +80,6 @@ export function ProfilePage() {
       passoutYear,
       bio,
       isAnonymous,
-      education,
       workExperience,
       socialLinks: { leetcode, linkedin, github, xHandle },
     });
@@ -141,13 +104,6 @@ export function ProfilePage() {
           passoutYear: parsed.data.passoutYear,
           bio: nullable(parsed.data.bio),
           isAnonymous: parsed.data.isAnonymous,
-          education: parsed.data.education.map((item) => ({
-            institution: item.institution,
-            degree: item.degree,
-            field: nullable(item.field ?? ""),
-            startYear: item.startYear,
-            endYear: item.endYear,
-          })),
           workExperience: parsed.data.workExperience.map((item) => ({
             company: item.company,
             role: item.role,
@@ -172,6 +128,8 @@ export function ProfilePage() {
     }
   }
 
+  const displayYear = Number(passoutYear) || profile.user.passoutYear;
+
   return (
     <section aria-labelledby="profile-heading" className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -183,7 +141,7 @@ export function ProfilePage() {
             Manage your MANIT MCA presence, career timeline, and privacy preferences.
           </p>
         </div>
-        <ManitBadge degree={profile.user.degree} passoutYear={Number(passoutYear) || profile.user.passoutYear} />
+        <ManitBadge degree={profile.user.degree} passoutYear={displayYear} />
       </div>
 
       <Card className="border-primary/25 bg-primary/[0.03]">
@@ -198,23 +156,15 @@ export function ProfilePage() {
               <span>Anonymity Mode</span>
             </CardTitle>
             <CardDescription>
-              When enabled, public views display &ldquo;Anonymous Alumni&rdquo; and hide your email, avatar,
-              education, work experience, and social links.
+              When enabled, public views display &ldquo;Anonymous Alumni&rdquo; and hide your batch, email, avatar,
+              company, work experience, and social links.
             </CardDescription>
-            <p className="text-xs font-semibold text-foreground">
-              Your &ldquo;{profile.user.degree} &bull; {Number(passoutYear) || profile.user.passoutYear}&rdquo; passout
-              badge remains visible everywhere.
-            </p>
           </div>
           <div className="flex items-center gap-2 pt-1">
             <Label htmlFor="profile-anon-switch" className="text-xs uppercase tracking-wide text-muted-foreground">
               {isAnonymous ? "Anonymous" : "Public"}
             </Label>
-            <Switch
-              id="profile-anon-switch"
-              checked={isAnonymous}
-              onCheckedChange={setIsAnonymous}
-            />
+            <Switch id="profile-anon-switch" checked={isAnonymous} onCheckedChange={setIsAnonymous} />
           </div>
         </CardHeader>
       </Card>
@@ -233,7 +183,7 @@ export function ProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Basic Details</CardTitle>
-            <CardDescription>Your core identity and short introduction.</CardDescription>
+            <CardDescription>Your identity, MANIT MCA passout year, and bio.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -252,7 +202,7 @@ export function ProfilePage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="prof-year">
-                  Passout year <span aria-hidden="true" className="text-destructive">*</span>
+                  MANIT MCA passout year <span aria-hidden="true" className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="prof-year"
@@ -266,6 +216,11 @@ export function ProfilePage() {
                   <p className="text-xs font-medium text-destructive">{fieldErrors.passoutYear}</p>
                 )}
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-2.5 text-xs font-semibold text-foreground">
+              <GraduationCap className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Education: MCA from MANIT Bhopal &bull; Class of {displayYear}</span>
             </div>
 
             <div className="space-y-1.5">
@@ -284,272 +239,17 @@ export function ProfilePage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-center justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <GraduationCap className="h-5 w-5 text-primary" aria-hidden="true" />
-                <span>Education</span>
-              </CardTitle>
-              <CardDescription>Degrees and academic milestones.</CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setEducation((prev) => [
-                  ...prev,
-                  { institution: "", degree: "", field: "", startYear: "", endYear: "" },
-                ])
-              }
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add education
-            </Button>
+          <CardHeader>
+            <CardTitle className="text-lg">Career &amp; Work Experience</CardTitle>
+            <CardDescription>Your current company appears on your Playground message bubbles when public.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {education.length === 0 && (
-              <p className="text-sm text-muted-foreground">No education entries added yet.</p>
-            )}
-            {education.map((item, idx) => (
-              <div key={idx} className="space-y-3 rounded-xl border border-border bg-background/50 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Education #{idx + 1}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove education ${idx + 1}`}
-                    onClick={() => setEducation((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`edu-inst-${idx}`}>Institution</Label>
-                    <Input
-                      id={`edu-inst-${idx}`}
-                      value={item.institution}
-                      placeholder="MANIT Bhopal"
-                      onChange={(e) =>
-                        setEducation((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, institution: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`education.${idx}.institution`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`education.${idx}.institution`]}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`edu-deg-${idx}`}>Degree</Label>
-                    <Input
-                      id={`edu-deg-${idx}`}
-                      value={item.degree}
-                      placeholder="MCA"
-                      onChange={(e) =>
-                        setEducation((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, degree: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`education.${idx}.degree`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`education.${idx}.degree`]}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label htmlFor={`edu-field-${idx}`}>Field</Label>
-                    <Input
-                      id={`edu-field-${idx}`}
-                      value={item.field}
-                      placeholder="Computer Applications"
-                      onChange={(e) =>
-                        setEducation((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, field: e.target.value } : row))
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`edu-start-${idx}`}>Start year</Label>
-                    <Input
-                      id={`edu-start-${idx}`}
-                      inputMode="numeric"
-                      value={item.startYear}
-                      placeholder="2021"
-                      onChange={(e) =>
-                        setEducation((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, startYear: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`education.${idx}.startYear`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`education.${idx}.startYear`]}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`edu-end-${idx}`}>End year</Label>
-                    <Input
-                      id={`edu-end-${idx}`}
-                      inputMode="numeric"
-                      value={item.endYear}
-                      placeholder="2024"
-                      onChange={(e) =>
-                        setEducation((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, endYear: e.target.value } : row))
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex-row items-center justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Briefcase className="h-5 w-5 text-primary" aria-hidden="true" />
-                <span>Work Experience</span>
-              </CardTitle>
-              <CardDescription>Roles, organizations, and current positions.</CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setWorkExperience((prev) => [
-                  ...prev,
-                  { company: "", role: "", startDate: "", endDate: "", isCurrent: false },
-                ])
-              }
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add experience
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {workExperience.length === 0 && (
-              <p className="text-sm text-muted-foreground">No work experience entries added yet.</p>
-            )}
-            {workExperience.map((item, idx) => (
-              <div key={idx} className="space-y-3 rounded-xl border border-border bg-background/50 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Experience #{idx + 1}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove experience ${idx + 1}`}
-                    onClick={() => setWorkExperience((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`work-comp-${idx}`}>Company</Label>
-                    <Input
-                      id={`work-comp-${idx}`}
-                      value={item.company}
-                      placeholder="Acme Corp"
-                      onChange={(e) =>
-                        setWorkExperience((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, company: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`workExperience.${idx}.company`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`workExperience.${idx}.company`]}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`work-role-${idx}`}>Role</Label>
-                    <Input
-                      id={`work-role-${idx}`}
-                      value={item.role}
-                      placeholder="Software Engineer"
-                      onChange={(e) =>
-                        setWorkExperience((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, role: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`workExperience.${idx}.role`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`workExperience.${idx}.role`]}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`work-start-${idx}`}>Start date</Label>
-                    <Input
-                      id={`work-start-${idx}`}
-                      type="date"
-                      value={item.startDate}
-                      onChange={(e) =>
-                        setWorkExperience((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, startDate: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`workExperience.${idx}.startDate`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`workExperience.${idx}.startDate`]}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`work-end-${idx}`}>End date</Label>
-                    <Input
-                      id={`work-end-${idx}`}
-                      type="date"
-                      disabled={item.isCurrent}
-                      value={item.isCurrent ? "" : item.endDate}
-                      onChange={(e) =>
-                        setWorkExperience((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, endDate: e.target.value } : row))
-                        )
-                      }
-                    />
-                    {fieldErrors[`workExperience.${idx}.endDate`] && (
-                      <p className="text-xs text-destructive">{fieldErrors[`workExperience.${idx}.endDate`]}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    id={`work-current-${idx}`}
-                    type="checkbox"
-                    checked={item.isCurrent}
-                    className="h-4 w-4 accent-primary"
-                    onChange={(e) =>
-                      setWorkExperience((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, isCurrent: e.target.checked } : row))
-                      )
-                    }
-                  />
-                  <Label htmlFor={`work-current-${idx}`} className="font-normal">
-                    Currently working here
-                  </Label>
-                </div>
-              </div>
-            ))}
+          <CardContent>
+            <WorkExperienceFields
+              items={workExperience}
+              onChange={setWorkExperience}
+              errors={fieldErrors}
+              idPrefix="prof-work"
+            />
           </CardContent>
         </Card>
 

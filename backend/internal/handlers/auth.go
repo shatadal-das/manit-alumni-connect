@@ -39,11 +39,13 @@ func NewAuthHandler(pool *pgxpool.Pool, profiles *services.ProfileService, jwtSe
 }
 
 type registerRequest struct {
-	Email       string `json:"email"`
-	Password    string `json:"password"`
-	Name        string `json:"name"`
-	PassoutYear int    `json:"passoutYear"`
-	Degree      string `json:"degree"`
+	Email          string              `json:"email"`
+	Password       string              `json:"password"`
+	Name           string              `json:"name"`
+	PassoutYear    int                 `json:"passoutYear"`
+	Degree         string              `json:"degree"`
+	Bio            *string             `json:"bio"`
+	WorkExperience []workExperienceReq `json:"workExperience"`
 }
 
 type loginRequest struct {
@@ -75,17 +77,37 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	workInputs, workErr := parseWorkExperience(req.WorkExperience)
+	if workErr != "" {
+		utils.WriteError(w, http.StatusBadRequest, workErr)
+		return
+	}
+
+	var bio *string
+	if req.Bio != nil {
+		if trimmed := strings.TrimSpace(*req.Bio); trimmed != "" {
+			bio = &trimmed
+		}
+	}
+
 	hash, err := utils.HashPassword(req.Password)
 	if err != nil {
 		utils.WriteError(w, http.StatusInternalServerError, "failed to process password")
 		return
 	}
 
-	row := h.pool.QueryRow(r.Context(), `
-		INSERT INTO users (email, password_hash, name, passout_year, degree)
-		VALUES ($1, $2, $3, $4, $5)
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		utils.WriteError(w, http.StatusInternalServerError, "failed to start transaction")
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+
+	row := tx.QueryRow(r.Context(), `
+		INSERT INTO users (email, password_hash, name, bio, passout_year, degree)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, email, password_hash, name, avatar_url, bio, is_anonymous, passout_year, degree, created_at
-	`, email, hash, name, req.PassoutYear, degree)
+	`, email, hash, name, bio, req.PassoutYear, degree)
 
 	user, err := scanUser(row)
 	if err != nil {
@@ -95,6 +117,29 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		utils.WriteError(w, http.StatusInternalServerError, "failed to create user")
+		return
+	}
+
+	if _, err := tx.Exec(r.Context(), `
+		INSERT INTO education (user_id, institution, degree, field, start_year, end_year)
+		VALUES ($1, 'MANIT Bhopal', 'MCA', 'Computer Applications', $2, $3)
+	`, user.ID, req.PassoutYear-3, req.PassoutYear); err != nil {
+		utils.WriteError(w, http.StatusInternalServerError, "failed to create education record")
+		return
+	}
+
+	for _, item := range workInputs {
+		if _, err := tx.Exec(r.Context(), `
+			INSERT INTO work_experience (user_id, company, role, start_date, end_date, is_current)
+			VALUES ($1, $2, $3, $4, $5, $6)
+		`, user.ID, item.Company, item.Role, item.StartDate, item.EndDate, item.IsCurrent); err != nil {
+			utils.WriteError(w, http.StatusInternalServerError, "failed to save work experience")
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		utils.WriteError(w, http.StatusInternalServerError, "failed to commit registration")
 		return
 	}
 

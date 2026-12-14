@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Briefcase, Check, ChevronLeft, ChevronRight, Clock, Search, Send } from "lucide-react";
+import { AlertCircle, Briefcase, Check, ChevronLeft, ChevronRight, Clock, Search, Send, X } from "lucide-react";
 import { ManitBadge } from "@/components/profile/ManitBadge";
 import { ProfileDrawer, type DMStatus } from "@/components/profile/ProfileDrawer";
 import { UserAvatar } from "@/components/profile/UserAvatar";
@@ -18,8 +18,7 @@ export function AlumniPage() {
   const [dmStatusMap, setDmStatusMap] = useState<Record<string, DMStatus>>({});
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
-  const [yearInput, setYearInput] = useState("");
-  const [filters, setFilters] = useState({ search: "", year: "" });
+  const [activeSearch, setActiveSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestingId, setRequestingId] = useState<string | null>(null);
@@ -33,8 +32,7 @@ export function AlumniPage() {
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ page: String(page), limit: "12" });
-    if (filters.search) params.set("search", filters.search);
-    if (filters.year) params.set("year", filters.year);
+    if (activeSearch) params.set("search", activeSearch);
 
     try {
       const res = await apiFetch<AlumniPageData>(`/alumni?${params.toString()}`);
@@ -44,7 +42,7 @@ export function AlumniPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, filters]);
+  }, [page, activeSearch]);
 
   useEffect(() => {
     void loadAlumni();
@@ -90,10 +88,16 @@ export function AlumniPage() {
     }
   }
 
-  function handleFilterSubmit(e: React.FormEvent) {
+  function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPage(1);
-    setFilters({ search: searchInput.trim(), year: yearInput.trim() });
+    setActiveSearch(searchInput.trim());
+  }
+
+  function handleClearSearch() {
+    setSearchInput("");
+    setPage(1);
+    setActiveSearch("");
   }
 
   if (!currentUser) return null;
@@ -106,42 +110,41 @@ export function AlumniPage() {
             Alumni Directory
           </h1>
           <p className="font-subheading text-sm text-muted-foreground">
-            Browse MANIT MCA cohorts and send direct message requests.
+            Search MANIT MCA cohorts by name, batch year, company, role, bio, or links.
           </p>
         </div>
 
-        <search>
-          <form onSubmit={handleFilterSubmit} className="flex flex-wrap items-end gap-2.5">
-            <div className="space-y-1">
-              <Label htmlFor="alumni-search" className="text-xs">
-                Name
-              </Label>
+        <search className="w-full sm:w-auto">
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <Label htmlFor="alumni-search" className="visually-hidden">
+              Search alumni by name, batch year, company, role, or bio
+            </Label>
+            <div className="relative flex-1 sm:w-80">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
                 id="alumni-search"
                 type="search"
-                placeholder="Search alumni..."
+                placeholder="Search name, company, role, batch..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="min-h-10 w-48"
+                className="min-h-11 pl-9 pr-9"
               />
+              {(searchInput || activeSearch) && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={handleClearSearch}
+                  className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="alumni-year" className="text-xs">
-                Batch year
-              </Label>
-              <Input
-                id="alumni-year"
-                type="text"
-                inputMode="numeric"
-                placeholder="2024"
-                value={yearInput}
-                onChange={(e) => setYearInput(e.target.value)}
-                className="min-h-10 w-24"
-              />
-            </div>
-            <Button type="submit" size="sm" className="min-h-10">
-              <Search className="h-4 w-4" aria-hidden="true" />
-              Filter
+            <Button type="submit" size="sm" className="min-h-11 px-4">
+              Search
             </Button>
           </form>
         </search>
@@ -168,7 +171,7 @@ export function AlumniPage() {
           <CardContent className="py-12 text-center">
             <p className="font-heading text-base font-bold text-foreground">No matching alumni found</p>
             <p className="font-subheading mt-1 text-sm text-muted-foreground">
-              Try clearing your search or batch year filter.
+              Try a different keyword, company, role, or batch year.
             </p>
           </CardContent>
         </Card>
@@ -197,7 +200,9 @@ export function AlumniPage() {
                           <h2 className="truncate font-heading text-base font-bold text-foreground">
                             {alumnus.name}
                           </h2>
-                          <ManitBadge degree={alumnus.degree} passoutYear={alumnus.passoutYear} />
+                          {!alumnus.isAnonymous && alumnus.passoutYear && (
+                            <ManitBadge degree={alumnus.degree} passoutYear={alumnus.passoutYear} />
+                          )}
                         </div>
                       </div>
 

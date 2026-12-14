@@ -142,7 +142,9 @@ export function ProfileDrawer({
                 <h2 id="drawer-profile-name" className="font-heading text-xl font-bold text-foreground">
                   {profile.name}
                 </h2>
-                <ManitBadge degree={profile.degree} passoutYear={profile.passoutYear} />
+                {!profile.isAnonymous && profile.passoutYear && (
+                  <ManitBadge degree={profile.degree} passoutYear={profile.passoutYear} />
+                )}
               </div>
             </div>
 
@@ -206,26 +208,21 @@ export function ProfileDrawer({
                   </section>
                 )}
 
-                {profile.education.length > 0 && (
-                  <section className="space-y-3">
+                {profile.passoutYear && (
+                  <section className="space-y-2.5">
                     <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       <GraduationCap className="h-4 w-4 text-primary" aria-hidden="true" />
                       <span>Education</span>
                     </h3>
-                    <ul className="space-y-2.5">
-                      {profile.education.map((e) => (
-                        <li key={e.id} className="rounded-xl border border-border bg-background/60 px-3.5 py-2.5">
-                          <p className="text-sm font-bold text-foreground">{e.institution}</p>
-                          <p className="text-xs font-medium text-foreground/80">
-                            {e.degree}
-                            {e.field ? ` · ${e.field}` : ""}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {e.startYear} &ndash; {e.endYear ?? "Present"}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="rounded-xl border border-border bg-background/60 px-3.5 py-2.5">
+                      <p className="text-sm font-bold text-foreground">MANIT Bhopal</p>
+                      <p className="text-xs font-medium text-foreground/80">
+                        MCA &bull; Computer Applications
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Class of {profile.passoutYear}
+                      </p>
+                    </div>
                   </section>
                 )}
 

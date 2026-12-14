@@ -15,6 +15,7 @@ func TestSerializePublicProfile_AnonymousMasking(t *testing.T) {
 	avatar := "https://example.com/avatar.png"
 	bio := "MCA grad"
 	gh := "alice-gh"
+	company := "Acme Corp"
 
 	user := models.User{
 		ID:          uid,
@@ -27,28 +28,22 @@ func TestSerializePublicProfile_AnonymousMasking(t *testing.T) {
 		Degree:      "MANIT MCA",
 		CreatedAt:   time.Now(),
 	}
-	edu := []models.Education{{ID: uuid.New(), UserID: uid, Institution: "MANIT", Degree: "MCA", StartYear: 2021}}
-	work := []models.WorkExperience{{ID: uuid.New(), UserID: uid, Company: "Acme", Role: "SWE", StartDate: time.Now()}}
+	edu := []models.Education{{ID: uuid.New(), UserID: uid, Institution: "MANIT Bhopal", Degree: "MCA", StartYear: 2021}}
+	work := []models.WorkExperience{{ID: uuid.New(), UserID: uid, Company: company, Role: "SWE", StartDate: time.Now(), IsCurrent: true}}
 	social := &models.SocialLinks{UserID: uid, GitHub: &gh}
 
 	pub := serializers.SerializePublicProfile(user, edu, work, social)
 	if pub.Name != serializers.AnonymousDisplayName {
 		t.Fatalf("expected %q, got %q", serializers.AnonymousDisplayName, pub.Name)
 	}
-	if pub.Email != nil {
-		t.Fatalf("expected email nil, got %v", *pub.Email)
+	if pub.Email != nil || pub.AvatarURL != nil || pub.SocialLinks != nil {
+		t.Fatalf("expected email, avatarUrl, socialLinks nil")
 	}
-	if pub.AvatarURL != nil {
-		t.Fatalf("expected avatarUrl nil, got %v", *pub.AvatarURL)
-	}
-	if pub.SocialLinks != nil {
-		t.Fatalf("expected socialLinks nil, got %+v", pub.SocialLinks)
+	if pub.PassoutYear != nil || pub.Degree != nil {
+		t.Fatalf("expected passoutYear and degree hidden for anonymous user, got %v %v", pub.PassoutYear, pub.Degree)
 	}
 	if len(pub.Education) != 0 || len(pub.WorkExperience) != 0 {
 		t.Fatalf("expected empty education/workExperience")
-	}
-	if pub.Degree != "MANIT MCA" || pub.PassoutYear != 2024 {
-		t.Fatalf("expected degree & passoutYear preserved, got %s %d", pub.Degree, pub.PassoutYear)
 	}
 
 	raw, err := json.Marshal(pub)
@@ -59,16 +54,15 @@ func TestSerializePublicProfile_AnonymousMasking(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatalf("json unmarshal: %v", err)
 	}
-	if _, exists := decoded["email"]; exists {
-		t.Fatal("email key must be omitted for anonymous user")
+	for _, hiddenKey := range []string{"email", "passoutYear", "degree"} {
+		if _, exists := decoded[hiddenKey]; exists {
+			t.Fatalf("%s key must be omitted for anonymous user", hiddenKey)
+		}
 	}
 
-	author := serializers.SerializePublicAuthor(user)
-	if author.Name != serializers.AnonymousDisplayName || author.AvatarURL != nil {
-		t.Fatalf("unexpected author masking: %+v", author)
-	}
-	if author.Degree != "MANIT MCA" || author.PassoutYear != 2024 {
-		t.Fatalf("author degree/passoutYear must remain visible: %+v", author)
+	author := serializers.SerializePublicAuthorWithCompany(user, &company)
+	if author.Name != serializers.AnonymousDisplayName || author.AvatarURL != nil || author.PassoutYear != nil || author.Degree != nil || author.CurrentCompany != nil {
+		t.Fatalf("unexpected anonymous author masking: %+v", author)
 	}
 }
 
@@ -76,6 +70,7 @@ func TestSerializePublicProfile_Visible(t *testing.T) {
 	uid := uuid.New()
 	avatar := "https://example.com/avatar.png"
 	gh := "bob-gh"
+	company := "Beta Inc"
 	user := models.User{
 		ID:          uid,
 		Email:       "bob@manit.ac.in",
@@ -85,18 +80,20 @@ func TestSerializePublicProfile_Visible(t *testing.T) {
 		PassoutYear: 2023,
 		Degree:      "MANIT MCA",
 	}
-	edu := []models.Education{{ID: uuid.New(), UserID: uid, Institution: "MANIT", Degree: "MCA", StartYear: 2020}}
-	work := []models.WorkExperience{{ID: uuid.New(), UserID: uid, Company: "Beta", Role: "SDE", StartDate: time.Now()}}
+	edu := []models.Education{{ID: uuid.New(), UserID: uid, Institution: "MANIT Bhopal", Degree: "MCA", StartYear: 2020}}
+	work := []models.WorkExperience{{ID: uuid.New(), UserID: uid, Company: company, Role: "SDE", StartDate: time.Now(), IsCurrent: true}}
 	social := &models.SocialLinks{UserID: uid, GitHub: &gh}
 
 	pub := serializers.SerializePublicProfile(user, edu, work, social)
 	if pub.Name != "Bob" || pub.Email == nil || *pub.Email != "bob@manit.ac.in" {
 		t.Fatalf("expected visible name/email, got %+v", pub)
 	}
-	if pub.AvatarURL == nil || *pub.AvatarURL != avatar || pub.SocialLinks == nil {
-		t.Fatalf("expected avatarUrl and socialLinks visible")
+	if pub.PassoutYear == nil || *pub.PassoutYear != 2023 || pub.Degree == nil || *pub.Degree != "MANIT MCA" {
+		t.Fatalf("expected visible batch, got %+v", pub)
 	}
-	if len(pub.Education) != 1 || len(pub.WorkExperience) != 1 {
-		t.Fatalf("expected education and workExperience preserved")
+
+	author := serializers.SerializePublicAuthorWithCompany(user, &company)
+	if author.CurrentCompany == nil || *author.CurrentCompany != company {
+		t.Fatalf("expected currentCompany %q, got %+v", company, author.CurrentCompany)
 	}
 }

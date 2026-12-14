@@ -36,12 +36,11 @@ type workExperienceReq struct {
 }
 
 type updateProfileReq struct {
-	Name           string                    `json:"name"`
-	Bio            *string                   `json:"bio"`
-	IsAnonymous    bool                      `json:"isAnonymous"`
-	PassoutYear    int                       `json:"passoutYear"`
-	Education      []services.EducationInput `json:"education"`
-	WorkExperience []workExperienceReq       `json:"workExperience"`
+	Name           string                     `json:"name"`
+	Bio            *string                    `json:"bio"`
+	IsAnonymous    bool                       `json:"isAnonymous"`
+	PassoutYear    int                        `json:"passoutYear"`
+	WorkExperience []workExperienceReq        `json:"workExperience"`
 	SocialLinks    *services.SocialLinksInput `json:"socialLinks"`
 }
 
@@ -98,19 +97,11 @@ func (h *ProfileHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, e := range req.Education {
-		if strings.TrimSpace(e.Institution) == "" || strings.TrimSpace(e.Degree) == "" || e.StartYear < 1950 {
-			utils.WriteError(w, http.StatusBadRequest, "invalid education entry")
-			return
-		}
-	}
-
 	updated, err := h.profiles.UpdateProfile(r.Context(), userID, services.UpdateProfileInput{
 		Name:           name,
 		Bio:            req.Bio,
 		IsAnonymous:    req.IsAnonymous,
 		PassoutYear:    req.PassoutYear,
-		Education:      req.Education,
 		WorkExperience: workInputs,
 		SocialLinks:    req.SocialLinks,
 	})

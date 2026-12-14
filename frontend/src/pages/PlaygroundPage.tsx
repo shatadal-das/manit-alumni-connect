@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, History, Reply, Wifi, WifiOff } from "lucide-react";
-import { LinkifiedText } from "@/components/chat/LinkifiedText";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, History, Wifi, WifiOff } from "lucide-react";
 import { MessageComposer } from "@/components/chat/MessageComposer";
-import { ManitBadge } from "@/components/profile/ManitBadge";
+import {
+  formatDateDivider,
+  isSameCalendarDay,
+  PlaygroundMessageItem,
+} from "@/components/chat/PlaygroundMessageItem";
 import { ProfileDrawer, type DMStatus } from "@/components/profile/ProfileDrawer";
-import { UserAvatar } from "@/components/profile/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,15 +14,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { useSocketStore } from "@/stores/socketStore";
 import type { DMRequestView, PlaygroundMessageView, PlaygroundPage as PlaygroundPageData, PublicAuthor, PublicProfile } from "@/types/api";
 
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    day: "numeric",
-    month: "short",
-  }).format(date);
-}
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 function toInitialProfile(author: PublicAuthor): PublicProfile {
   return {
@@ -201,9 +195,9 @@ export function PlaygroundPage() {
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {page < totalPages && (
-            <div className="flex justify-center">
+            <div className="mb-3 flex justify-center">
               <Button type="button" variant="outline" size="sm" disabled={loadingOlder} onClick={() => void loadOlder()}>
                 <History className="h-3.5 w-3.5" aria-hidden="true" />
                 {loadingOlder ? "Loading..." : "Load older messages"}
@@ -218,91 +212,33 @@ export function PlaygroundPage() {
               No messages yet. Say hello to the MANIT MCA community!
             </p>
           ) : (
-            messages.map((msg) => {
-              const isOwn = msg.sender.id === currentUser.id;
+            messages.map((msg, idx) => {
+              const prev = idx > 0 ? messages[idx - 1] : undefined;
+              const showDateDivider = !prev || !isSameCalendarDay(prev.createdAt, msg.createdAt);
+              const isGrouped = Boolean(
+                prev &&
+                  prev.sender.id === msg.sender.id &&
+                  !showDateDivider &&
+                  Math.abs(new Date(msg.createdAt).getTime() - new Date(prev.createdAt).getTime()) <= GROUP_WINDOW_MS
+              );
+
               return (
-                <article
-                  key={msg.id}
-                  className={cn("flex items-start gap-3", isOwn && "flex-row-reverse")}
-                >
-                  <button
-                    type="button"
-                    aria-label={`View profile of ${msg.sender.name}`}
-                    onClick={() => setInspectedAuthor(toInitialProfile(msg.sender))}
-                    className="shrink-0 rounded-full cursor-pointer"
-                  >
-                    <UserAvatar
-                      name={msg.sender.name}
-                      avatarUrl={msg.sender.avatarUrl}
-                      isAnonymous={msg.sender.isAnonymous}
-                      size="sm"
-                    />
-                  </button>
-
-                  <div className={cn("group flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]", isOwn && "items-end")}>
-                    <div className={cn("flex flex-wrap items-center gap-2", isOwn && "flex-row-reverse")}>
-                      <button
-                        type="button"
-                        onClick={() => setInspectedAuthor(toInitialProfile(msg.sender))}
-                        className="text-xs font-bold text-foreground hover:text-primary hover:underline cursor-pointer"
-                      >
-                        {msg.sender.name}
-                      </button>
-                      <ManitBadge
-                        degree={msg.sender.degree}
-                        passoutYear={msg.sender.passoutYear}
-                        className="px-2 py-0.5 text-[10px]"
-                      />
-                      <time dateTime={msg.createdAt} className="text-[11px] text-muted-foreground">
-                        {formatTimestamp(msg.createdAt)}
-                      </time>
+                <Fragment key={msg.id}>
+                  {showDateDivider && (
+                    <div className="my-3 flex justify-center">
+                      <span className="rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {formatDateDivider(msg.createdAt)}
+                      </span>
                     </div>
-
-                    <div className={cn("flex items-end gap-1.5", isOwn && "flex-row-reverse")}>
-                      <div
-                        className={cn(
-                          "rounded-2xl px-4 py-2.5 text-sm shadow-2xs",
-                          isOwn
-                            ? "rounded-tr-sm bg-primary text-primary-foreground"
-                            : "rounded-tl-sm border border-border bg-background text-foreground"
-                        )}
-                      >
-                        {msg.replyTo && (
-                          <div
-                            className={cn(
-                              "mb-2 rounded-lg border-l-4 px-2.5 py-1.5 text-xs",
-                              isOwn
-                                ? "border-[#FFD23F] bg-white/10 text-primary-foreground/90"
-                                : "border-primary bg-card text-muted-foreground"
-                            )}
-                          >
-                            <p className="font-bold">
-                              {msg.replyTo.sender.name} &bull; {msg.replyTo.sender.degree} &apos;
-                              {String(msg.replyTo.sender.passoutYear).slice(-2)}
-                            </p>
-                            <p className="line-clamp-2">{msg.replyTo.content}</p>
-                          </div>
-                        )}
-
-                        <LinkifiedText
-                          text={msg.content}
-                          linkClassName={isOwn ? "text-[#FFD23F]" : "text-primary"}
-                        />
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Reply to ${msg.sender.name}`}
-                        onClick={() => setReplyTo(msg)}
-                        className="h-8 w-8 p-0 text-muted-foreground opacity-80 hover:opacity-100"
-                      >
-                        <Reply className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                </article>
+                  )}
+                  <PlaygroundMessageItem
+                    message={msg}
+                    isOwn={msg.sender.id === currentUser.id}
+                    isGrouped={isGrouped}
+                    onInspectAuthor={(author) => setInspectedAuthor(toInitialProfile(author))}
+                    onReply={setReplyTo}
+                  />
+                </Fragment>
               );
             })
           )}

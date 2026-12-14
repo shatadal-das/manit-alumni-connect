@@ -5,32 +5,6 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
-export const registerSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80, "Name is too long"),
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  passoutYear: z.coerce
-    .number({ message: "Enter your MANIT MCA passout year" })
-    .int("Passout year must be a whole number")
-    .min(1980, "Passout year must be 1980 or later")
-    .max(2035, "Passout year must be 2035 or earlier"),
-});
-
-export const educationItemSchema = z.object({
-  institution: z.string().trim().min(2, "Institution is required"),
-  degree: z.string().trim().min(2, "Degree is required"),
-  field: z.string().trim().optional(),
-  startYear: z.coerce
-    .number({ message: "Start year is required" })
-    .int()
-    .min(1960, "Invalid start year")
-    .max(2035, "Invalid start year"),
-  endYear: z
-    .union([z.literal(""), z.coerce.number().int().min(1960).max(2040)])
-    .optional()
-    .transform((v) => (v === "" || v === undefined ? null : v)),
-});
-
 export const workExperienceItemSchema = z
   .object({
     company: z.string().trim().min(2, "Company is required"),
@@ -43,6 +17,19 @@ export const workExperienceItemSchema = z
     message: "End date is required unless currently working here",
     path: ["endDate"],
   });
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80, "Name is too long"),
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  passoutYear: z.coerce
+    .number({ message: "Enter your MANIT MCA passout year" })
+    .int("Passout year must be a whole number")
+    .min(1980, "Passout year must be 1980 or later")
+    .max(2035, "Passout year must be 2035 or earlier"),
+  bio: z.string().trim().max(500, "Bio cannot exceed 500 characters"),
+  workExperience: z.array(workExperienceItemSchema),
+});
 
 export const socialLinksSchema = z.object({
   leetcode: z.string().trim().max(200, "Too long"),
@@ -60,7 +47,6 @@ export const profileEditorSchema = z.object({
     .max(2035, "Passout year must be 2035 or earlier"),
   bio: z.string().trim().max(500, "Bio cannot exceed 500 characters"),
   isAnonymous: z.boolean(),
-  education: z.array(educationItemSchema),
   workExperience: z.array(workExperienceItemSchema),
   socialLinks: socialLinksSchema,
 });

@@ -155,18 +155,14 @@ func (s *ProfileService) UpdateProfile(ctx context.Context, userID uuid.UUID, in
 		return nil, ErrNotFound
 	}
 
-	if in.Education != nil {
-		if _, err := tx.Exec(ctx, `DELETE FROM education WHERE user_id = $1`, userID); err != nil {
-			return nil, err
-		}
-		for _, item := range in.Education {
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO education (user_id, institution, degree, field, start_year, end_year)
-				VALUES ($1, $2, $3, $4, $5, $6)
-			`, userID, item.Institution, item.Degree, item.Field, item.StartYear, item.EndYear); err != nil {
-				return nil, err
-			}
-		}
+	if _, err := tx.Exec(ctx, `DELETE FROM education WHERE user_id = $1`, userID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO education (user_id, institution, degree, field, start_year, end_year)
+		VALUES ($1, 'MANIT Bhopal', 'MCA', 'Computer Applications', $2, $3)
+	`, userID, in.PassoutYear-3, in.PassoutYear); err != nil {
+		return nil, err
 	}
 
 	if in.WorkExperience != nil {
@@ -230,12 +226,33 @@ func (s *ProfileService) ListAlumni(ctx context.Context, f AlumniFilter) (*Alumn
 	var args []any
 	if f.Year > 0 {
 		args = append(args, f.Year)
-		conds = append(conds, fmt.Sprintf("passout_year = $%d", len(args)))
+		conds = append(conds, fmt.Sprintf("(u.is_anonymous = FALSE AND u.passout_year = $%d)", len(args)))
 	}
 	if search := strings.TrimSpace(f.Search); search != "" {
 		args = append(args, "%"+search+"%")
-		// Prevent leaking real names of anonymous users via search.
-		conds = append(conds, fmt.Sprintf("(is_anonymous = FALSE AND name ILIKE $%d)", len(args)))
+		n := len(args)
+		// Match across public profile attributes while never leaking anonymous users.
+		conds = append(conds, fmt.Sprintf(`(
+			u.is_anonymous = FALSE AND (
+				u.name ILIKE $%d OR
+				COALESCE(u.bio, '') ILIKE $%d OR
+				u.degree ILIKE $%d OR
+				CAST(u.passout_year AS TEXT) ILIKE $%d OR
+				EXISTS (
+					SELECT 1 FROM work_experience w
+					WHERE w.user_id = u.id AND (w.company ILIKE $%d OR w.role ILIKE $%d)
+				) OR
+				EXISTS (
+					SELECT 1 FROM social_links sl
+					WHERE sl.user_id = u.id AND (
+						COALESCE(sl.github, '') ILIKE $%d OR
+						COALESCE(sl.linkedin, '') ILIKE $%d OR
+						COALESCE(sl.leetcode, '') ILIKE $%d OR
+						COALESCE(sl.x_handle, '') ILIKE $%d
+					)
+				)
+			)
+		)`, n, n, n, n, n, n, n, n, n, n))
 	}
 
 	where := ""
@@ -244,7 +261,7 @@ func (s *ProfileService) ListAlumni(ctx context.Context, f AlumniFilter) (*Alumn
 	}
 
 	var total int
-	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM users %s", where)
+	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM users u %s", where)
 	if err := s.pool.QueryRow(ctx, countSQL, args...).Scan(&total); err != nil {
 		return nil, err
 	}
@@ -252,9 +269,9 @@ func (s *ProfileService) ListAlumni(ctx context.Context, f AlumniFilter) (*Alumn
 	offset := (f.Page - 1) * f.Limit
 	listArgs := append(args, f.Limit, offset)
 	listSQL := fmt.Sprintf(`
-		SELECT id, email, password_hash, name, avatar_url, bio, is_anonymous, passout_year, degree, created_at
-		FROM users %s
-		ORDER BY created_at DESC
+		SELECT u.id, u.email, u.password_hash, u.name, u.avatar_url, u.bio, u.is_anonymous, u.passout_year, u.degree, u.created_at
+		FROM users u %s
+		ORDER BY u.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, where, len(args)+1, len(args)+2)
 
