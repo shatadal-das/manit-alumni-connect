@@ -160,7 +160,7 @@ export function ProfileDrawer({
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-            {loading && <p className="font-subheading text-xs text-muted-foreground">Refreshing profile...</p>}
+            {loading && <p className="text-xs text-muted-foreground">Refreshing profile...</p>}
 
             {profile.bio && (
               <section className="space-y-1.5">

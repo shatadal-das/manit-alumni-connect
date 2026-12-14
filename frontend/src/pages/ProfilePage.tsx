@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, GraduationCap, Link2, Save } from "lucide-react";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
-import { ManitBadge } from "@/components/profile/ManitBadge";
 import { WorkExperienceFields, type WorkDraft } from "@/components/profile/WorkExperienceFields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -132,16 +131,13 @@ export function ProfilePage() {
 
   return (
     <section aria-labelledby="profile-heading" className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 id="profile-heading" className="font-heading text-2xl font-bold text-foreground sm:text-3xl">
-            Profile Editor
-          </h1>
-          <p className="font-subheading text-sm text-muted-foreground">
-            Manage your MANIT MCA presence, career timeline, and privacy preferences.
-          </p>
-        </div>
-        <ManitBadge degree={profile.user.degree} passoutYear={displayYear} />
+      <div>
+        <h1 id="profile-heading" className="font-heading text-2xl font-bold text-foreground sm:text-3xl">
+          Profile Editor
+        </h1>
+        <p className="font-subheading text-sm text-muted-foreground">
+          Manage your MANIT MCA presence, career timeline, and privacy preferences.
+        </p>
       </div>
 
       <Card className="border-primary/25 bg-primary/[0.03]">
@@ -156,8 +152,8 @@ export function ProfilePage() {
               <span>Anonymity Mode</span>
             </CardTitle>
             <CardDescription>
-              When enabled, public views display &ldquo;Anonymous Alumni&rdquo; and hide your batch, email, avatar,
-              company, work experience, and social links.
+              When enabled, public views display &ldquo;Anonymous Alumni&rdquo; and hide your name, email, avatar,
+              company, work experience, and social links. Your MANIT MCA passout year remains visible everywhere.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2 pt-1">

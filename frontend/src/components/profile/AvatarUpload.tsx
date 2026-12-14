@@ -64,27 +64,26 @@ export function AvatarUpload() {
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            ref={inputRef}
-            id="avatar-file-input"
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            className="visually-hidden"
-            onChange={(e) => void handleFileChange(e)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            {uploading ? "Uploading..." : "Upload photo"}
-          </Button>
-          <span className="text-xs text-muted-foreground">PNG, JPG, WebP, GIF up to 5 MB</span>
-        </div>
+        <input
+          ref={inputRef}
+          id="avatar-file-input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="visually-hidden"
+          onChange={(e) => void handleFileChange(e)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+          className="border-[#1F271B]/15 bg-white hover:border-[#1F1463]/30 hover:bg-[#F3FCF0]"
+        >
+          <Upload className="h-4 w-4" aria-hidden="true" />
+          {uploading ? "Uploading..." : "Upload photo"}
+        </Button>
+        <p className="text-xs text-muted-foreground">PNG, JPG, WebP, GIF up to 5 MB</p>
 
         {error && (
           <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-destructive">

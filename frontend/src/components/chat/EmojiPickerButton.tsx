@@ -67,13 +67,14 @@ export function EmojiPickerButton({ onSelect, disabled }: EmojiPickerButtonProps
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="sm"
         disabled={disabled}
         aria-expanded={open}
         aria-label="Open emoji picker"
         onClick={() => setOpen((v) => !v)}
+        className="flex h-9 w-9 min-h-0 shrink-0 items-center justify-center rounded-xl p-0"
       >
-        <Smile className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+        <Smile className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       </Button>
 
       {open && (

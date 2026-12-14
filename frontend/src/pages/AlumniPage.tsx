@@ -119,7 +119,7 @@ export function AlumniPage() {
             <Label htmlFor="alumni-search" className="visually-hidden">
               Search alumni by name, batch year, company, role, or bio
             </Label>
-            <div className="relative flex-1 sm:w-80">
+            <div className="relative flex-1 sm:w-80 md:w-96">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -127,10 +127,10 @@ export function AlumniPage() {
               <Input
                 id="alumni-search"
                 type="search"
-                placeholder="Search name, company, role, batch..."
+                placeholder="Search by name, company, or batch..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="min-h-11 pl-9 pr-9"
+                className="min-h-11 bg-white pl-9 pr-9"
               />
               {(searchInput || activeSearch) && (
                 <button
@@ -170,7 +170,7 @@ export function AlumniPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="font-heading text-base font-bold text-foreground">No matching alumni found</p>
-            <p className="font-subheading mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               Try a different keyword, company, role, or batch year.
             </p>
           </CardContent>
@@ -187,8 +187,8 @@ export function AlumniPage() {
 
               return (
                 <article key={alumnus.id}>
-                  <Card className="flex h-full flex-col justify-between transition-shadow hover:shadow-md">
-                    <CardContent className="space-y-4 p-5">
+                  <Card className="flex h-full flex-col justify-between transition-all hover:-translate-y-0.5 hover:border-[#1F1463]/20 hover:shadow-md">
+                    <CardContent className="space-y-3 p-4">
                       <div className="flex items-start gap-3">
                         <UserAvatar
                           name={alumnus.name}
@@ -196,7 +196,7 @@ export function AlumniPage() {
                           isAnonymous={alumnus.isAnonymous}
                           size="md"
                         />
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <h2 className="truncate font-heading text-base font-bold text-foreground">
                             {alumnus.name}
                           </h2>
@@ -220,7 +220,7 @@ export function AlumniPage() {
                       )}
                     </CardContent>
 
-                    <div className="flex items-center gap-2 border-t border-border/70 px-5 py-3">
+                    <div className="flex items-center gap-2 border-t border-[#1F271B]/8 px-4 py-2.5">
                       <Button
                         type="button"
                         variant="outline"
@@ -261,33 +261,35 @@ export function AlumniPage() {
             })}
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <p className="text-xs font-semibold text-muted-foreground">
-              Page {data.page} of {data.totalPages} ({data.total} alumni)
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={data.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={data.page >= data.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
+          {data.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Page {data.page} of {data.totalPages} ({data.total} alumni)
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={data.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={data.page >= data.totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 

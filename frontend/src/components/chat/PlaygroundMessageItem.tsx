@@ -1,4 +1,5 @@
 import { Building2, Reply } from "lucide-react";
+import { DeletedMessageContent, DeleteMessageControl } from "@/components/chat/DeleteMessageControl";
 import { LinkifiedText } from "@/components/chat/LinkifiedText";
 import { ManitBadge } from "@/components/profile/ManitBadge";
 import { UserAvatar } from "@/components/profile/UserAvatar";
@@ -10,8 +11,11 @@ interface PlaygroundMessageItemProps {
   message: PlaygroundMessageView;
   isOwn: boolean;
   isGrouped: boolean;
+  isHighlighted?: boolean;
   onInspectAuthor: (author: PublicAuthor) => void;
   onReply: (message: PlaygroundMessageView) => void;
+  onDelete: (messageId: string) => Promise<void>;
+  onJumpToMessage?: (messageId: string) => void;
 }
 
 export function formatTime(iso: string): string {
@@ -54,16 +58,21 @@ export function PlaygroundMessageItem({
   message,
   isOwn,
   isGrouped,
+  isHighlighted = false,
   onInspectAuthor,
   onReply,
+  onDelete,
+  onJumpToMessage,
 }: PlaygroundMessageItemProps) {
   const { sender } = message;
 
   return (
     <article
+      id={`msg-${message.id}`}
       className={cn(
-        "group flex items-start gap-2.5",
+        "group flex items-start gap-2.5 rounded-2xl px-1.5 py-0.5 transition-all duration-500",
         isGrouped ? "mt-1" : "mt-3.5",
+        isHighlighted && "bg-[#FFD23F]/20 ring-2 ring-[#FFD23F]/60",
         isOwn && "flex-row-reverse"
       )}
     >
@@ -112,35 +121,63 @@ export function PlaygroundMessageItem({
             className={cn(
               "w-fit rounded-2xl px-3 py-1.5 text-sm shadow-2xs",
               !isGrouped && (isOwn ? "rounded-tr-xs" : "rounded-tl-xs"),
-              isOwn
-                ? "bg-primary text-primary-foreground"
-                : "border border-border bg-background text-foreground"
+              message.isDeleted
+                ? "border border-[#1F271B]/10 bg-[#F3FCF0]/70 text-muted-foreground"
+                : isOwn
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-background text-foreground"
             )}
           >
-            {message.replyTo && (
-              <div
-                className={cn(
-                  "mb-1.5 rounded-lg border-l-4 px-2.5 py-1 text-xs",
-                  isOwn
-                    ? "border-[#FFD23F] bg-white/10 text-primary-foreground/90"
-                    : "border-primary bg-card text-muted-foreground"
-                )}
-              >
-                <p className="font-bold">
-                  {message.replyTo.sender.name}
-                  {message.replyTo.sender.passoutYear
-                    ? ` • MCA '${String(message.replyTo.sender.passoutYear).slice(-2)}`
-                    : ""}
-                </p>
-                <p className="line-clamp-2">{message.replyTo.content}</p>
-              </div>
+            {!message.isDeleted && message.replyTo && (
+              message.replyTo.isDeleted ? (
+                <div
+                  className={cn(
+                    "mb-1.5 rounded-lg border-l-4 px-2.5 py-1 text-left text-xs",
+                    isOwn
+                      ? "border-[#FFD23F]/60 bg-white/10 text-primary-foreground/75"
+                      : "border-border bg-card text-muted-foreground"
+                  )}
+                >
+                  <p className="font-bold">
+                    {message.replyTo.sender.name}
+                    {message.replyTo.sender.passoutYear
+                      ? ` • MCA '${String(message.replyTo.sender.passoutYear).slice(-2)}`
+                      : ""}
+                  </p>
+                  <p className="italic opacity-80">Original message was deleted</p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Jump to message from ${message.replyTo.sender.name}`}
+                  onClick={() => onJumpToMessage?.(message.replyTo!.id)}
+                  className={cn(
+                    "mb-1.5 block w-full cursor-pointer rounded-lg border-l-4 px-2.5 py-1 text-left text-xs transition-opacity hover:opacity-85",
+                    isOwn
+                      ? "border-[#FFD23F] bg-white/10 text-primary-foreground/90"
+                      : "border-primary bg-card text-muted-foreground"
+                  )}
+                >
+                  <p className="font-bold">
+                    {message.replyTo.sender.name}
+                    {message.replyTo.sender.passoutYear
+                      ? ` • MCA '${String(message.replyTo.sender.passoutYear).slice(-2)}`
+                      : ""}
+                  </p>
+                  <p className="line-clamp-2">{message.replyTo.content}</p>
+                </button>
+              )
             )}
 
             <div className="flex flex-wrap items-end gap-x-2 gap-y-0.5 leading-relaxed">
-              <LinkifiedText
-                text={message.content}
-                linkClassName={isOwn ? "text-[#FFD23F]" : "text-primary"}
-              />
+              {message.isDeleted ? (
+                <DeletedMessageContent />
+              ) : (
+                <LinkifiedText
+                  text={message.content}
+                  linkClassName={isOwn ? "text-[#FFD23F]" : "text-primary"}
+                />
+              )}
               <time
                 dateTime={message.createdAt}
                 title={formatFullTimestamp(message.createdAt)}
@@ -151,16 +188,21 @@ export function PlaygroundMessageItem({
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={`Reply to ${sender.name}`}
-            onClick={() => onReply(message)}
-            className="h-7 w-7 self-center rounded-full p-0 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-          >
-            <Reply className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          {!message.isDeleted && (
+            <div className={cn("flex items-center gap-0.5 self-center", isOwn && "flex-row-reverse")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`Reply to ${sender.name}`}
+                onClick={() => onReply(message)}
+                className="h-7 w-7 min-h-0 rounded-full p-0 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              >
+                <Reply className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              {isOwn && <DeleteMessageControl onConfirm={() => onDelete(message.id)} />}
+            </div>
+          )}
         </div>
       </div>
     </article>

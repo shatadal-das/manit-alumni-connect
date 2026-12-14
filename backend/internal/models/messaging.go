@@ -11,6 +11,7 @@ type PlaygroundMessage struct {
 	SenderID  uuid.UUID  `json:"senderId"`
 	Content   string     `json:"content"`
 	ReplyToID *uuid.UUID `json:"replyToId"`
+	DeletedAt *time.Time `json:"deletedAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 }
 
@@ -23,9 +24,10 @@ type DMRequest struct {
 }
 
 type DMMessage struct {
-	ID        uuid.UUID `json:"id"`
-	RequestID uuid.UUID `json:"requestId"`
-	SenderID  uuid.UUID `json:"senderId"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        uuid.UUID  `json:"id"`
+	RequestID uuid.UUID  `json:"requestId"`
+	SenderID  uuid.UUID  `json:"senderId"`
+	Content   string     `json:"content"`
+	DeletedAt *time.Time `json:"deletedAt,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 }

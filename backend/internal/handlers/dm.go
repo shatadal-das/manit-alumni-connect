@@ -156,3 +156,49 @@ func (h *DMHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 
 	utils.WriteJSON(w, http.StatusOK, res)
 }
+
+func (h *DMHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		utils.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	requestID, err := uuid.Parse(chi.URLParam(r, "requestId"))
+	if err != nil {
+		utils.WriteError(w, http.StatusBadRequest, "invalid requestId")
+		return
+	}
+
+	messageID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		utils.WriteError(w, http.StatusBadRequest, "invalid message id")
+		return
+	}
+
+	participants, err := h.svc.DeleteMessage(r.Context(), requestID, messageID, userID)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrNotFound):
+			utils.WriteError(w, http.StatusNotFound, "message not found")
+		case errors.Is(err, services.ErrForbidden):
+			utils.WriteError(w, http.StatusForbidden, "only the sender can delete this message")
+		default:
+			utils.WriteError(w, http.StatusInternalServerError, "failed to delete message")
+		}
+		return
+	}
+
+	if h.hub != nil {
+		h.hub.SendToUsers(participants, "dm:delete", map[string]uuid.UUID{
+			"requestId": requestID,
+			"id":        messageID,
+		})
+	}
+
+	utils.WriteJSON(w, http.StatusOK, map[string]any{
+		"requestId": requestID,
+		"id":        messageID,
+		"isDeleted": true,
+	})
+}

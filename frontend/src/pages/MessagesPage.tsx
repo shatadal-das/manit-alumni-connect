@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Clock, Inbox, Mail, MessageCircle, UserCheck, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertCircle, Check, Clock, Inbox, Mail, MessageCircle, UserCheck, Users, X } from "lucide-react";
+import { DeletedMessageContent, DeleteMessageControl } from "@/components/chat/DeleteMessageControl";
 import { LinkifiedText } from "@/components/chat/LinkifiedText";
 import { MessageComposer } from "@/components/chat/MessageComposer";
 import { ManitBadge } from "@/components/profile/ManitBadge";
@@ -48,6 +50,7 @@ export function MessagesPage() {
   const upsertDMRequest = useSocketStore((s) => s.upsertDMRequest);
   const dmMessagesByRequest = useSocketStore((s) => s.dmMessagesByRequest);
   const setDMMessages = useSocketStore((s) => s.setDMMessages);
+  const markDMDeleted = useSocketStore((s) => s.markDMDeleted);
   const unreadByRequest = useSocketStore((s) => s.unreadByRequest);
   const activeDMRequestId = useSocketStore((s) => s.activeDMRequestId);
   const setActiveDMRequest = useSocketStore((s) => s.setActiveDMRequest);
@@ -155,6 +158,16 @@ export function MessagesPage() {
     }
   }
 
+  async function handleDeleteDM(messageId: string) {
+    if (!activeDMRequestId) return;
+    try {
+      await apiFetch(`/dm/${activeDMRequestId}/messages/${messageId}`, { method: "DELETE" });
+      markDMDeleted(activeDMRequestId, messageId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete message.");
+    }
+  }
+
   if (!currentUser) return null;
 
   const activePeer = activeRequest ? getPeer(activeRequest, currentUser.id) : null;
@@ -180,53 +193,70 @@ export function MessagesPage() {
         </div>
       )}
 
-      <div className="grid flex-1 overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:grid-cols-[20rem_1fr]">
-        <aside aria-label="Conversations and requests" className="flex flex-col border-b border-border md:border-b-0 md:border-r">
-          <div className="grid grid-cols-2 gap-1 border-b border-border p-2">
-            <button
-              type="button"
-              onClick={() => setTab("chats")}
-              className={cn(
-                "flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors cursor-pointer",
-                tab === "chats" ? "bg-primary text-primary-foreground" : "text-foreground/75 hover:bg-muted"
-              )}
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Chats</span>
-              {totalUnread > 0 && (
-                <span className="rounded-full bg-[#EE4266] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  {totalUnread}
-                </span>
-              )}
-            </button>
+      <div className="grid flex-1 overflow-hidden rounded-2xl border border-[#1F271B]/8 bg-white shadow-[0_1px_3px_rgba(31,39,27,0.04)] md:grid-cols-[20rem_1fr]">
+        <aside
+          aria-label="Conversations and requests"
+          className="flex flex-col border-b border-[#1F271B]/8 md:border-b-0 md:border-r md:border-[#1F271B]/8"
+        >
+          <div className="border-b border-[#1F271B]/8 p-2.5">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3FCF0] p-1">
+              <button
+                type="button"
+                onClick={() => setTab("chats")}
+                className={cn(
+                  "flex min-h-9 items-center justify-center gap-2 rounded-lg text-xs transition-all cursor-pointer",
+                  tab === "chats"
+                    ? "bg-white font-semibold text-[#1F1463] shadow-xs"
+                    : "font-medium text-[#1F271B]/70 hover:text-[#1F271B]"
+                )}
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Chats</span>
+                {totalUnread > 0 && (
+                  <span className="rounded-full bg-[#EE4266] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {totalUnread}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setTab("requests")}
-              className={cn(
-                "flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors cursor-pointer",
-                tab === "requests" ? "bg-primary text-primary-foreground" : "text-foreground/75 hover:bg-muted"
-              )}
-            >
-              <Inbox className="h-4 w-4" aria-hidden="true" />
-              <span>Requests</span>
-              {pendingIncoming.length > 0 && (
-                <span className="rounded-full bg-[#EE4266] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  {pendingIncoming.length}
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setTab("requests")}
+                className={cn(
+                  "flex min-h-9 items-center justify-center gap-2 rounded-lg text-xs transition-all cursor-pointer",
+                  tab === "requests"
+                    ? "bg-white font-semibold text-[#1F1463] shadow-xs"
+                    : "font-medium text-[#1F271B]/70 hover:text-[#1F271B]"
+                )}
+              >
+                <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Requests</span>
+                {pendingIncoming.length > 0 && (
+                  <span className="rounded-full bg-[#EE4266] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {pendingIncoming.length}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2">
+          <div className="flex-1 overflow-y-auto p-2.5">
             {tab === "chats" ? (
               acceptedChats.length === 0 ? (
-                <div className="px-3 py-10 text-center">
-                  <Mail className="mx-auto mb-2 h-6 w-6 text-muted-foreground" aria-hidden="true" />
-                  <p className="text-sm font-semibold text-foreground">No active chats</p>
-                  <p className="font-subheading mt-1 text-xs text-muted-foreground">
+                <div className="px-4 py-10 text-center">
+                  <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F1463]/5 text-[#1F1463]">
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <p className="font-heading text-sm font-semibold text-foreground">No active chats</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Accept a request or invite an alumnus from the directory.
                   </p>
+                  <Button asChild variant="outline" size="sm" className="mt-4">
+                    <Link to="/alumni">
+                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                      Browse Alumni
+                    </Link>
+                  </Button>
                 </div>
               ) : (
                 <ul className="space-y-1">
@@ -369,16 +399,18 @@ export function MessagesPage() {
 
         <div className="flex min-h-0 flex-col">
           {!activeRequest || !activePeer ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-              <UserCheck className="h-8 w-8 text-primary/70" aria-hidden="true" />
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F1463]/5 text-[#1F1463]">
+                <UserCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
               <p className="font-heading text-base font-bold text-foreground">Select a conversation</p>
-              <p className="font-subheading max-w-sm text-sm text-muted-foreground">
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                 Choose an accepted chat on the left or review incoming DM requests.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+              <div className="flex items-center justify-between gap-3 border-b border-[#1F271B]/8 px-4 py-3 sm:px-5">
                 <div className="flex items-center gap-3">
                   <UserAvatar
                     name={activePeer.name}
@@ -408,44 +440,59 @@ export function MessagesPage() {
                 </Button>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-                {loadingMessages && activeMessages.length === 0 ? (
-                  <p className="py-8 text-center font-subheading text-sm text-muted-foreground">
-                    Loading messages...
-                  </p>
-                ) : activeMessages.length === 0 ? (
-                  <p className="py-10 text-center font-subheading text-sm text-muted-foreground">
-                    Request accepted. Start the conversation!
-                  </p>
-                ) : (
-                  activeMessages.map((msg) => {
-                    const isOwn = msg.sender.id === currentUser.id;
-                    return (
-                      <article
-                        key={msg.id}
-                        className={cn("flex flex-col gap-1", isOwn ? "items-end" : "items-start")}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-[82%] rounded-2xl px-4 py-2.5 text-sm sm:max-w-[70%]",
-                            isOwn
-                              ? "rounded-tr-sm bg-primary text-primary-foreground"
-                              : "rounded-tl-sm border border-border bg-background text-foreground"
-                          )}
-                        >
-                          <LinkifiedText
-                            text={msg.content}
-                            linkClassName={isOwn ? "text-[#FFD23F]" : "text-primary"}
-                          />
-                        </div>
-                        <time dateTime={msg.createdAt} className="px-1 text-[11px] text-muted-foreground">
-                          {formatTimestamp(msg.createdAt)}
-                        </time>
-                      </article>
-                    );
-                  })
-                )}
-                <div ref={bottomRef} />
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+                <div className="flex min-h-full flex-col justify-end">
+                  {loadingMessages && activeMessages.length === 0 ? (
+                    <p className="my-auto py-8 text-center text-sm text-muted-foreground">
+                      Loading messages...
+                    </p>
+                  ) : activeMessages.length === 0 ? (
+                    <p className="my-auto py-10 text-center text-sm text-muted-foreground">
+                      Request accepted. Start the conversation!
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {activeMessages.map((msg) => {
+                        const isOwn = msg.sender.id === currentUser.id;
+                        return (
+                          <article
+                            key={msg.id}
+                            className={cn("group flex flex-col gap-1", isOwn ? "items-end" : "items-start")}
+                          >
+                            <div className={cn("flex items-center gap-1.5 max-w-[82%] sm:max-w-[70%]", isOwn && "flex-row-reverse")}>
+                              <div
+                                className={cn(
+                                  "rounded-2xl px-4 py-2.5 text-sm",
+                                  msg.isDeleted
+                                    ? "border border-[#1F271B]/10 bg-[#F3FCF0]/70 text-muted-foreground"
+                                    : isOwn
+                                      ? "rounded-tr-sm bg-primary text-primary-foreground"
+                                      : "rounded-tl-sm border border-border bg-background text-foreground"
+                                )}
+                              >
+                                {msg.isDeleted ? (
+                                  <DeletedMessageContent />
+                                ) : (
+                                  <LinkifiedText
+                                    text={msg.content}
+                                    linkClassName={isOwn ? "text-[#FFD23F]" : "text-primary"}
+                                  />
+                                )}
+                              </div>
+                              {isOwn && !msg.isDeleted && (
+                                <DeleteMessageControl onConfirm={() => handleDeleteDM(msg.id)} />
+                              )}
+                            </div>
+                            <time dateTime={msg.createdAt} className="px-1 text-[11px] text-muted-foreground">
+                              {formatTimestamp(msg.createdAt)}
+                            </time>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div ref={bottomRef} />
+                </div>
               </div>
 
               <MessageComposer

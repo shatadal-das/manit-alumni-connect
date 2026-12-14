@@ -101,12 +101,14 @@ export interface DMRequestsList {
 export interface ReplySnippet {
   id: string;
   content: string;
+  isDeleted: boolean;
   sender: PublicAuthor;
 }
 
 export interface PlaygroundMessageView {
   id: string;
   content: string;
+  isDeleted: boolean;
   replyToId: string | null;
   replyTo: ReplySnippet | null;
   sender: PublicAuthor;
@@ -125,6 +127,7 @@ export interface DMMessageView {
   id: string;
   requestId: string;
   content: string;
+  isDeleted: boolean;
   sender: PublicAuthor;
   createdAt: string;
 }

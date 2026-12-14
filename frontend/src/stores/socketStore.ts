@@ -28,11 +28,13 @@ interface SocketState {
 
   setPlaygroundMessages: (msgs: PlaygroundMessageView[]) => void;
   prependPlaygroundMessages: (msgs: PlaygroundMessageView[]) => void;
+  markPlaygroundDeleted: (id: string) => void;
   sendPlaygroundMessage: (content: string, replyToId?: string | null) => boolean;
 
   loadDMRequests: () => Promise<void>;
   upsertDMRequest: (req: DMRequestView) => void;
   setDMMessages: (requestId: string, msgs: DMMessageView[]) => void;
+  markDMDeleted: (requestId: string, id: string) => void;
   setActiveDMRequest: (requestId: string | null) => void;
   sendDMMessage: (requestId: string, content: string) => boolean;
 }
@@ -89,6 +91,11 @@ export const useSocketStore = create<SocketState>((set, get) => ({
             }));
             break;
           }
+          case "playground:delete": {
+            const payload = parsed.data as { id?: string };
+            if (payload?.id) get().markPlaygroundDeleted(payload.id);
+            break;
+          }
           case "dm:message": {
             const msg = parsed.data as DMMessageView;
             const myId = useAuthStore.getState().user?.id;
@@ -108,6 +115,13 @@ export const useSocketStore = create<SocketState>((set, get) => ({
                   : state.unreadByRequest,
               };
             });
+            break;
+          }
+          case "dm:delete": {
+            const payload = parsed.data as { requestId?: string; id?: string };
+            if (payload?.requestId && payload?.id) {
+              get().markDMDeleted(payload.requestId, payload.id);
+            }
             break;
           }
           case "dm:request":
@@ -175,6 +189,21 @@ export const useSocketStore = create<SocketState>((set, get) => ({
       playgroundMessages: mergeUniqueById(older, state.playgroundMessages),
     })),
 
+  markPlaygroundDeleted: (id) =>
+    set((state) => ({
+      playgroundMessages: state.playgroundMessages.map((msg) => {
+        const nextReply =
+          msg.replyTo && msg.replyTo.id === id
+            ? { ...msg.replyTo, isDeleted: true, content: "" }
+            : msg.replyTo;
+
+        if (msg.id === id) {
+          return { ...msg, isDeleted: true, content: "", replyTo: nextReply };
+        }
+        return nextReply !== msg.replyTo ? { ...msg, replyTo: nextReply } : msg;
+      }),
+    })),
+
   sendPlaygroundMessage: (content, replyToId = null) => {
     const ws = get().socket;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
@@ -233,6 +262,20 @@ export const useSocketStore = create<SocketState>((set, get) => ({
         [requestId]: msgs,
       },
     })),
+
+  markDMDeleted: (requestId, id) =>
+    set((state) => {
+      const existing = state.dmMessagesByRequest[requestId];
+      if (!existing) return state;
+      return {
+        dmMessagesByRequest: {
+          ...state.dmMessagesByRequest,
+          [requestId]: existing.map((msg) =>
+            msg.id === id ? { ...msg, isDeleted: true, content: "" } : msg
+          ),
+        },
+      };
+    }),
 
   setActiveDMRequest: (requestId) =>
     set((state) => {

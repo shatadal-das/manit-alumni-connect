@@ -25,14 +25,16 @@ func NewPlaygroundService(pool *pgxpool.Pool) *PlaygroundService {
 }
 
 type ReplySnippet struct {
-	ID      uuid.UUID                `json:"id"`
-	Content string                   `json:"content"`
-	Sender  serializers.PublicAuthor `json:"sender"`
+	ID        uuid.UUID                `json:"id"`
+	Content   string                   `json:"content"`
+	IsDeleted bool                     `json:"isDeleted"`
+	Sender    serializers.PublicAuthor `json:"sender"`
 }
 
 type PlaygroundMessageView struct {
 	ID        uuid.UUID                `json:"id"`
 	Content   string                   `json:"content"`
+	IsDeleted bool                     `json:"isDeleted"`
 	ReplyToID *uuid.UUID               `json:"replyToId"`
 	ReplyTo   *ReplySnippet            `json:"replyTo"`
 	Sender    serializers.PublicAuthor `json:"sender"`
@@ -135,6 +137,27 @@ func (s *PlaygroundService) CreateMessage(ctx context.Context, senderID uuid.UUI
 	return &msg, nil
 }
 
+func (s *PlaygroundService) DeleteMessage(ctx context.Context, messageID, actorID uuid.UUID) error {
+	var senderID uuid.UUID
+	err := s.pool.QueryRow(ctx, `SELECT sender_id FROM playground_messages WHERE id = $1`, messageID).Scan(&senderID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if senderID != actorID {
+		return ErrForbidden
+	}
+
+	_, err = s.pool.Exec(ctx, `
+		UPDATE playground_messages
+		SET deleted_at = COALESCE(deleted_at, NOW()), content = ''
+		WHERE id = $1
+	`, messageID)
+	return err
+}
+
 func (s *PlaygroundService) getMessageByID(ctx context.Context, id uuid.UUID) (PlaygroundMessageView, error) {
 	row := s.pool.QueryRow(ctx, playgroundSelectSQL+` WHERE m.id = $1`, id)
 	return scanPlaygroundMessage(row)
@@ -142,9 +165,9 @@ func (s *PlaygroundService) getMessageByID(ctx context.Context, id uuid.UUID) (P
 
 const playgroundSelectSQL = `
 	SELECT
-		m.id, m.content, m.reply_to_id, m.created_at,
+		m.id, m.content, m.deleted_at, m.reply_to_id, m.created_at,
 		u.id, u.name, u.avatar_url, u.is_anonymous, u.passout_year, u.degree, cw.company,
-		rm.id, rm.content,
+		rm.id, rm.content, rm.deleted_at,
 		ru.id, ru.name, ru.avatar_url, ru.is_anonymous, ru.passout_year, ru.degree, rcw.company
 	FROM playground_messages m
 	JOIN users u ON u.id = m.sender_id
@@ -164,30 +187,36 @@ const playgroundSelectSQL = `
 
 func scanPlaygroundMessage(row pgx.Row) (PlaygroundMessageView, error) {
 	var (
-		msg           PlaygroundMessageView
-		sender        models.User
-		senderCompany *string
-		replyID       *uuid.UUID
-		replyText     *string
-		rSenderID     *uuid.UUID
-		rName         *string
-		rAvatar       *string
-		rAnon         *bool
-		rYear         *int
-		rDegree       *string
-		rCompany      *string
+		msg            PlaygroundMessageView
+		deletedAt      *time.Time
+		sender         models.User
+		senderCompany  *string
+		replyID        *uuid.UUID
+		replyText      *string
+		replyDeletedAt *time.Time
+		rSenderID      *uuid.UUID
+		rName          *string
+		rAvatar        *string
+		rAnon          *bool
+		rYear          *int
+		rDegree        *string
+		rCompany       *string
 	)
 
 	err := row.Scan(
-		&msg.ID, &msg.Content, &msg.ReplyToID, &msg.CreatedAt,
+		&msg.ID, &msg.Content, &deletedAt, &msg.ReplyToID, &msg.CreatedAt,
 		&sender.ID, &sender.Name, &sender.AvatarURL, &sender.IsAnonymous, &sender.PassoutYear, &sender.Degree, &senderCompany,
-		&replyID, &replyText,
+		&replyID, &replyText, &replyDeletedAt,
 		&rSenderID, &rName, &rAvatar, &rAnon, &rYear, &rDegree, &rCompany,
 	)
 	if err != nil {
 		return PlaygroundMessageView{}, err
 	}
 
+	msg.IsDeleted = deletedAt != nil
+	if msg.IsDeleted {
+		msg.Content = ""
+	}
 	msg.Sender = serializers.SerializePublicAuthorWithCompany(sender, senderCompany)
 
 	if replyID != nil && replyText != nil && rSenderID != nil && rName != nil && rAnon != nil && rYear != nil && rDegree != nil {
@@ -199,10 +228,16 @@ func scanPlaygroundMessage(row pgx.Row) (PlaygroundMessageView, error) {
 			PassoutYear: *rYear,
 			Degree:      *rDegree,
 		}, rCompany)
+		replyDeleted := replyDeletedAt != nil
+		snippet := truncateSnippet(*replyText, 160)
+		if replyDeleted {
+			snippet = ""
+		}
 		msg.ReplyTo = &ReplySnippet{
-			ID:      *replyID,
-			Content: truncateSnippet(*replyText, 160),
-			Sender:  replyAuthor,
+			ID:        *replyID,
+			Content:   snippet,
+			IsDeleted: replyDeleted,
+			Sender:    replyAuthor,
 		}
 	}
 

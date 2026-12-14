@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, History, Wifi, WifiOff } from "lucide-react";
+import { AlertCircle, History, WifiOff } from "lucide-react";
 import { MessageComposer } from "@/components/chat/MessageComposer";
 import {
   formatDateDivider,
@@ -40,6 +40,7 @@ export function PlaygroundPage() {
   const clearError = useSocketStore((s) => s.clearError);
   const setPlaygroundMessages = useSocketStore((s) => s.setPlaygroundMessages);
   const prependPlaygroundMessages = useSocketStore((s) => s.prependPlaygroundMessages);
+  const markPlaygroundDeleted = useSocketStore((s) => s.markPlaygroundDeleted);
   const sendPlaygroundMessage = useSocketStore((s) => s.sendPlaygroundMessage);
   const dmRequests = useSocketStore((s) => s.dmRequests);
   const upsertDMRequest = useSocketStore((s) => s.upsertDMRequest);
@@ -49,14 +50,22 @@ export function PlaygroundPage() {
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [replyTo, setReplyTo] = useState<PlaygroundMessageView | null>(null);
   const [inspectedAuthor, setInspectedAuthor] = useState<PublicProfile | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
-  const prevCountRef = useRef(0);
+  const lastMsgIdRef = useRef<string | null>(null);
+  const highlightTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     document.title = "Open Playground | Manit Connect";
+    return () => {
+      if (highlightTimeoutRef.current !== null) {
+        window.clearTimeout(highlightTimeoutRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -84,11 +93,12 @@ export function PlaygroundPage() {
   }, [setPlaygroundMessages]);
 
   useEffect(() => {
-    if (messages.length > prevCountRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: prevCountRef.current === 0 ? "auto" : "smooth" });
+    const latestId = messages[messages.length - 1]?.id ?? null;
+    if (latestId && latestId !== lastMsgIdRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: lastMsgIdRef.current === null ? "auto" : "smooth" });
     }
-    prevCountRef.current = messages.length;
-  }, [messages.length]);
+    lastMsgIdRef.current = latestId;
+  }, [messages]);
 
   const dmStatusMap = useMemo(() => {
     if (!currentUser) return {};
@@ -129,6 +139,33 @@ export function PlaygroundPage() {
     setReplyTo(null);
   }
 
+  function handleJumpToMessage(targetId: string) {
+    const el = document.getElementById(`msg-${targetId}`);
+    if (!el) {
+      setNotice("Original message is earlier in history. Load older messages to view it.");
+      return;
+    }
+    setNotice("");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMessageId(targetId);
+    if (highlightTimeoutRef.current !== null) {
+      window.clearTimeout(highlightTimeoutRef.current);
+    }
+    highlightTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedMessageId(null);
+      highlightTimeoutRef.current = null;
+    }, 1600);
+  }
+
+  async function handleDeleteMessage(messageId: string) {
+    try {
+      await apiFetch(`/playground/messages/${messageId}`, { method: "DELETE" });
+      markPlaygroundDeleted(messageId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete message.");
+    }
+  }
+
   async function handleRequestDM(receiverId: string) {
     try {
       const created = await apiFetch<DMRequestView>("/dm/requests", {
@@ -157,14 +194,14 @@ export function PlaygroundPage() {
 
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+            "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold",
             wsStatus === "connected"
-              ? "border-border bg-card text-foreground"
+              ? "border-[#1F271B]/10 bg-white text-foreground shadow-2xs"
               : "border-destructive/30 bg-destructive/10 text-destructive"
           )}
         >
           {wsStatus === "connected" ? (
-            <Wifi className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
           ) : (
             <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           )}
@@ -194,55 +231,76 @@ export function PlaygroundPage() {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      {notice && (
+        <div
+          role="status"
+          className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#FFD23F] bg-[#FFD23F]/20 px-4 py-2 text-xs font-medium text-[#1F271B]"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice("")}
+            className="font-semibold underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#1F271B]/8 bg-white shadow-[0_1px_3px_rgba(31,39,27,0.04)]">
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {page < totalPages && (
-            <div className="mb-3 flex justify-center">
-              <Button type="button" variant="outline" size="sm" disabled={loadingOlder} onClick={() => void loadOlder()}>
-                <History className="h-3.5 w-3.5" aria-hidden="true" />
-                {loadingOlder ? "Loading..." : "Load older messages"}
-              </Button>
-            </div>
-          )}
+          <div className="flex min-h-full flex-col justify-end">
+            {page < totalPages && (
+              <div className="mb-3 flex justify-center">
+                <Button type="button" variant="outline" size="sm" disabled={loadingOlder} onClick={() => void loadOlder()}>
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                  {loadingOlder ? "Loading..." : "Load older messages"}
+                </Button>
+              </div>
+            )}
 
-          {loading ? (
-            <p className="py-8 text-center font-subheading text-sm text-muted-foreground">Loading messages...</p>
-          ) : messages.length === 0 ? (
-            <p className="py-12 text-center font-subheading text-sm text-muted-foreground">
-              No messages yet. Say hello to the MANIT MCA community!
-            </p>
-          ) : (
-            messages.map((msg, idx) => {
-              const prev = idx > 0 ? messages[idx - 1] : undefined;
-              const showDateDivider = !prev || !isSameCalendarDay(prev.createdAt, msg.createdAt);
-              const isGrouped = Boolean(
-                prev &&
-                  prev.sender.id === msg.sender.id &&
-                  !showDateDivider &&
-                  Math.abs(new Date(msg.createdAt).getTime() - new Date(prev.createdAt).getTime()) <= GROUP_WINDOW_MS
-              );
+            {loading ? (
+              <p className="my-auto py-8 text-center text-sm text-muted-foreground">Loading messages...</p>
+            ) : messages.length === 0 ? (
+              <p className="my-auto py-12 text-center text-sm text-muted-foreground">
+                No messages yet. Say hello to the MANIT MCA community!
+              </p>
+            ) : (
+              messages.map((msg, idx) => {
+                const prev = idx > 0 ? messages[idx - 1] : undefined;
+                const showDateDivider = !prev || !isSameCalendarDay(prev.createdAt, msg.createdAt);
+                const isGrouped = Boolean(
+                  prev &&
+                    prev.sender.id === msg.sender.id &&
+                    !showDateDivider &&
+                    Math.abs(new Date(msg.createdAt).getTime() - new Date(prev.createdAt).getTime()) <= GROUP_WINDOW_MS
+                );
 
-              return (
-                <Fragment key={msg.id}>
-                  {showDateDivider && (
-                    <div className="my-3 flex justify-center">
-                      <span className="rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                        {formatDateDivider(msg.createdAt)}
-                      </span>
-                    </div>
-                  )}
-                  <PlaygroundMessageItem
-                    message={msg}
-                    isOwn={msg.sender.id === currentUser.id}
-                    isGrouped={isGrouped}
-                    onInspectAuthor={(author) => setInspectedAuthor(toInitialProfile(author))}
-                    onReply={setReplyTo}
-                  />
-                </Fragment>
-              );
-            })
-          )}
-          <div ref={bottomRef} />
+                return (
+                  <Fragment key={msg.id}>
+                    {showDateDivider && (
+                      <div className="my-3 flex justify-center">
+                        <span className="rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          {formatDateDivider(msg.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <PlaygroundMessageItem
+                      message={msg}
+                      isOwn={msg.sender.id === currentUser.id}
+                      isGrouped={isGrouped}
+                      isHighlighted={highlightedMessageId === msg.id}
+                      onInspectAuthor={(author) => setInspectedAuthor(toInitialProfile(author))}
+                      onReply={setReplyTo}
+                      onDelete={handleDeleteMessage}
+                      onJumpToMessage={handleJumpToMessage}
+                    />
+                  </Fragment>
+                );
+              })
+            )}
+            <div ref={bottomRef} />
+          </div>
         </div>
 
         <MessageComposer

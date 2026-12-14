@@ -83,7 +83,7 @@
 
 .font-subheading {
   font-family: var(--font-subheading);
-  font-style: italic;
+  font-style: normal;
 }
 
 dialog:modal {

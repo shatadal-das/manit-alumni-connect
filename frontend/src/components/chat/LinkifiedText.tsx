@@ -12,7 +12,7 @@ export function LinkifiedText({ text, linkClassName }: LinkifiedTextProps) {
   const parts = text.split(URL_REGEX);
 
   return (
-    <span className="whitespace-pre-wrap break-words">
+    <span className="min-w-0 max-w-full whitespace-pre-wrap break-words">
       {parts.map((part, idx) => {
         if (!/^https?:\/\//.test(part)) {
           return <Fragment key={idx}>{part}</Fragment>;

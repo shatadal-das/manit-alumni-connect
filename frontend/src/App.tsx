@@ -15,8 +15,8 @@ function ProtectedRoute() {
 
   if (!initialized) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-background">
-        <p className="font-subheading text-sm text-muted-foreground">Loading session...</p>
+      <main id="main-content" tabIndex={-1} className="flex min-h-dvh items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">Loading session...</p>
       </main>
     );
   }

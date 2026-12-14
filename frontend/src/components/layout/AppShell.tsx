@@ -12,7 +12,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -70,23 +69,16 @@ export function AppShell() {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-[#1F271B]/8 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <NavLink to="/playground" className="flex items-center gap-2.5 rounded-lg py-1">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <GraduationCap className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="font-heading text-base font-extrabold tracking-tight text-foreground sm:text-lg">
-                Manit Connect
-              </span>
-            </NavLink>
-            {!user.isAnonymous && (
-              <Badge variant="gold" className="hidden sm:inline-flex">
-                {user.degree} &apos;{String(user.passoutYear).slice(-2)}
-              </Badge>
-            )}
-          </div>
+          <NavLink to="/playground" className="flex items-center gap-2.5 rounded-lg py-1">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
+              <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="font-heading text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              Manit Connect
+            </span>
+          </NavLink>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
             {navItems.map(({ to, label, icon: Icon }) => (
@@ -95,10 +87,10 @@ export function AppShell() {
                 to={to}
                 className={({ isActive }) =>
                   cn(
-                    "inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
+                    "inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 py-2 text-sm transition-colors",
                     isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                      ? "bg-[#1F1463]/10 font-semibold text-[#1F1463]"
+                      : "font-medium text-[#1F271B]/75 hover:bg-[#1F271B]/5 hover:text-[#1F271B]"
                   )
                 }
               >
@@ -115,17 +107,22 @@ export function AppShell() {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <div
+              title={
+                user.isAnonymous
+                  ? "Anonymous Mode on: name, avatar, email, company, and links are hidden. Your MANIT MCA passout year stays visible."
+                  : "Public Profile on: toggle to mask your identity while keeping your MANIT MCA passout year visible."
+              }
               className={cn(
                 "flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
                 user.isAnonymous
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border bg-muted/60 text-foreground"
+                  ? "border-[#1F1463]/30 bg-[#1F1463]/8 text-[#1F1463]"
+                  : "border-[#1F271B]/12 bg-white text-[#1F271B]"
               )}
             >
               {user.isAnonymous ? (
-                <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <EyeOff className="h-3.5 w-3.5 shrink-0 text-[#1F1463]" aria-hidden="true" />
               ) : (
-                <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Eye className="h-3.5 w-3.5 shrink-0 text-[#1F271B]/70" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">
                 {user.isAnonymous ? "Anonymous Mode" : "Public Profile"}
@@ -182,8 +179,10 @@ export function AppShell() {
                     onClick={() => setMenuOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold",
-                        isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                        "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm",
+                        isActive
+                          ? "bg-[#1F1463]/10 font-semibold text-[#1F1463]"
+                          : "font-medium text-foreground hover:bg-[#1F271B]/5"
                       )
                     }
                   >

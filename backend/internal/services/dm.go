@@ -47,6 +47,7 @@ type DMMessageView struct {
 	ID        uuid.UUID                `json:"id"`
 	RequestID uuid.UUID                `json:"requestId"`
 	Content   string                   `json:"content"`
+	IsDeleted bool                     `json:"isDeleted"`
 	Sender    serializers.PublicAuthor `json:"sender"`
 	CreatedAt time.Time                `json:"createdAt"`
 }
@@ -266,6 +267,44 @@ func (s *DMService) CreateMessage(ctx context.Context, senderID, requestID uuid.
 	return &msg, []uuid.UUID{req.SenderID, req.ReceiverID}, nil
 }
 
+func (s *DMService) DeleteMessage(ctx context.Context, requestID, messageID, actorID uuid.UUID) ([]uuid.UUID, error) {
+	var (
+		msgRequestID  uuid.UUID
+		msgSenderID   uuid.UUID
+		reqSenderID   uuid.UUID
+		reqReceiverID uuid.UUID
+	)
+	err := s.pool.QueryRow(ctx, `
+		SELECT m.request_id, m.sender_id, r.sender_id, r.receiver_id
+		FROM dm_messages m
+		JOIN dm_requests r ON r.id = m.request_id
+		WHERE m.id = $1
+	`, messageID).Scan(&msgRequestID, &msgSenderID, &reqSenderID, &reqReceiverID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if msgRequestID != requestID {
+		return nil, ErrNotFound
+	}
+	if msgSenderID != actorID {
+		return nil, ErrForbidden
+	}
+
+	_, err = s.pool.Exec(ctx, `
+		UPDATE dm_messages
+		SET deleted_at = COALESCE(deleted_at, NOW()), content = ''
+		WHERE id = $1
+	`, messageID)
+	if err != nil {
+		return nil, err
+	}
+
+	return []uuid.UUID{reqSenderID, reqReceiverID}, nil
+}
+
 func (s *DMService) getRawRequest(ctx context.Context, id uuid.UUID) (models.DMRequest, error) {
 	var r models.DMRequest
 	err := s.pool.QueryRow(ctx, `
@@ -318,7 +357,7 @@ func scanDMRequest(row pgx.Row) (DMRequestView, error) {
 
 const dmMessageSelectSQL = `
 	SELECT
-		m.id, m.request_id, m.content, m.created_at,
+		m.id, m.request_id, m.content, m.deleted_at, m.created_at,
 		u.id, u.name, u.avatar_url, u.is_anonymous, u.passout_year, u.degree
 	FROM dm_messages m
 	JOIN users u ON u.id = m.sender_id
@@ -326,15 +365,20 @@ const dmMessageSelectSQL = `
 
 func scanDMMessage(row pgx.Row) (DMMessageView, error) {
 	var (
-		msg    DMMessageView
-		sender models.User
+		msg       DMMessageView
+		deletedAt *time.Time
+		sender    models.User
 	)
 	err := row.Scan(
-		&msg.ID, &msg.RequestID, &msg.Content, &msg.CreatedAt,
+		&msg.ID, &msg.RequestID, &msg.Content, &deletedAt, &msg.CreatedAt,
 		&sender.ID, &sender.Name, &sender.AvatarURL, &sender.IsAnonymous, &sender.PassoutYear, &sender.Degree,
 	)
 	if err != nil {
 		return DMMessageView{}, err
+	}
+	msg.IsDeleted = deletedAt != nil
+	if msg.IsDeleted {
+		msg.Content = ""
 	}
 	msg.Sender = serializers.SerializePublicAuthor(sender)
 	return msg, nil

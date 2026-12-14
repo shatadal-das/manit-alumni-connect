@@ -87,7 +87,7 @@ func newRouter(cfg *config.Config, pool *pgxpool.Pool, s3Svc *services.S3Service
 
 	authHandler := handlers.NewAuthHandler(pool, profileSvc, cfg.JWTSecret, cfg.IsProd)
 	profileHandler := handlers.NewProfileHandler(profileSvc, s3Svc)
-	playgroundHandler := handlers.NewPlaygroundHandler(playgroundSvc)
+	playgroundHandler := handlers.NewPlaygroundHandler(playgroundSvc, hub)
 	dmHandler := handlers.NewDMHandler(dmSvc, hub)
 	wsDispatcher := handlers.NewWSDispatcher(hub, playgroundSvc, dmSvc)
 
@@ -115,10 +115,13 @@ func newRouter(cfg *config.Config, pool *pgxpool.Pool, s3Svc *services.S3Service
 			r.Put("/profile", profileHandler.Update)
 			r.Post("/profile/avatar", profileHandler.UploadAvatar)
 
+			r.Delete("/playground/messages/{id}", playgroundHandler.DeleteMessage)
+
 			r.Post("/dm/requests", dmHandler.CreateRequest)
 			r.Get("/dm/requests", dmHandler.ListRequests)
 			r.Patch("/dm/requests/{id}", dmHandler.RespondRequest)
 			r.Get("/dm/{requestId}/messages", dmHandler.ListMessages)
+			r.Delete("/dm/{requestId}/messages/{id}", dmHandler.DeleteMessage)
 		})
 	})
 
